@@ -10,7 +10,7 @@ const fmt = t => { const m = Math.floor(t / 60), s = (t % 60).toFixed(1); return
 
 const game = { mode: 'menu', lvl: 0, S: null, demo: 0, tick: 0, score: 0, chain: 0, chainT: 0, last: '', cam: { x: 0, y: 0 }, parts: [], shake: 0, time: 0, flowGain: .06 };
 const keys = {}; let scale = 1, vw = 0, vh = 0, dpr = 1;
-function inputs() { const k = c => keys[c] ? 1 : 0; return { l: k('l'), r: k('r'), u: k('u'), d: k('d'), s: k('s'), t: k('t'), j: k('s') || k('u') }; }
+function inputs() { const k = c => keys[c] ? 1 : 0; return { l: k('l'), r: k('r'), u: k('u'), d: k('d'), s: k('s'), t: k('t'), j: k('s') || (LEVELS.touch ? 0 : k('u')), easy: LEVELS.touch ? 1 : 0 }; }
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1); const w = innerWidth, h = innerHeight; cv.width = w * dpr; cv.height = h * dpr;
   scale = Math.max(.35, Math.min(h / 640, w / 620)); vw = w / scale; vh = h / scale; bgCache = {};
@@ -47,9 +47,10 @@ function endChain() { game.chain = 0; game.chainT = 0; game.last = ''; }
 let sayT = 0; function say(a, b = '') { $('say').firstElementChild.textContent = a; $('say').lastElementChild.textContent = b; const el = $('say'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sayT = 1.3; }
 
 // ---------- ход игры ----------
-function show(m) { game.mode = m; document.body.dataset.mode = m; for (const k in keys) keys[k] = 0; if (m === 'menu') menu(); const f = { menu: 'l' + game.lvl, pause: 'resume', result: 'next' }[m]; if (f && $(f)) $(f).focus({ preventScroll: true }); else cv.focus(); }
+function show(m) { game.mode = m; document.body.dataset.mode = m; touches.clear(); syncTouch(); if (m === 'menu') menu(); const f = { menu: 'l' + game.lvl, pause: 'resume', result: 'next' }[m]; if (f && $(f)) $(f).focus({ preventScroll: true }); else cv.focus(); }
 function load(i) { game.S = newState(makeLevel(LEVELS[i])); game.tick = 0; game.parts = []; HERO.tail = []; snapCam(); }
 function start(i) { audio(); game.lvl = i; game.score = 0; endChain(); load(i); $('name').textContent = LEVELS[i].name; show('play'); }
+function toCheckpoint() { if (!game.S.win && !game.S.dead) { kill(game.S); onEvent('die'); } }
 function toMenu() { game.demo = game.lvl; load(game.demo); show('menu'); }
 function finish() {
   const S = game.S, i = game.lvl, n = [0, 1, 2].filter(k => S.got & (1 << k)).length, b = save.best[i], rec = !b || S.t < b.t;
@@ -60,8 +61,8 @@ function finish() {
   }, 1100);
 }
 function camTarget() {
-  const p = game.S.p, L = game.S.L, look = game.mode === 'menu' ? 0 : p.face * 60 + p.vx * .16; let x = p.x + look - vw * (game.mode === 'menu' ? (vw > 800 ? .72 : .5) : .42), y = p.y - vh * (game.mode === 'menu' ? .36 : .52);
-  const W = L.W * T, H = L.H * T; x = W < vw ? (W - vw) / 2 : Math.max(0, Math.min(W - vw, x)); if (game.mode !== 'menu') y = Math.min(H - vh, y); return { x, y };
+  const p = game.S.p, L = game.S.L, look = game.mode === 'menu' ? 0 : p.face * 60 + p.vx * .16; low = LEVELS.touch && vw > vh; let x = p.x + look - vw * (game.mode === 'menu' ? (vw > 800 ? .72 : .5) : .42), y = p.y - vh * (game.mode === 'menu' || low ? .36 : .52);
+  const W = L.W * T, H = L.H * T; x = W < vw ? (W - vw) / 2 : Math.max(0, Math.min(W - vw, x)); if (game.mode !== 'menu') y = Math.min(H - vh * (low ? .62 : 1), y); /* на лежачем телефоне низ экрана занят кнопками */ return { x, y };
 }
 function snapCam() { if (game.S) game.cam = camTarget(); }
 function update(dt) {
@@ -100,23 +101,48 @@ function menu() {
   $('levels').innerHTML = LEVELS.map((l, i) => { const b = save.best[i], P = PAL[l.pal]; return `<button id="l${i}" data-i="${i}" style="--a:${P.sky[0]};--b:${P.sky[1]};--w:${P.wall[0]};--r:${P.roof}"><i></i><b>${l.name}</b><small>${b ? fmt(b.t) : 'не пройден'}</small><span>${[0, 1, 2].map(k => star(b && k < b.stars)).join('')}</span></button>`; }).join('');
 }
 $('levels').addEventListener('click', e => { const b = e.target.closest('button'); if (b) start(+b.dataset.i); });
-$('resume').onclick = () => { audio(); show('play'); }; $('again').onclick = $('retry').onclick = () => start(game.lvl); $('quit').onclick = $('rmenu').onclick = toMenu;
+$('resume').onclick = () => { audio(); show('play'); }; $('again').onclick = $('retry').onclick = () => start(game.lvl); $('back').onclick = () => { show('play'); toCheckpoint(); }; $('quit').onclick = $('rmenu').onclick = toMenu;
 $('next').onclick = () => game.lvl + 1 < LEVELS.length ? start(game.lvl + 1) : toMenu(); $('pause').onclick = () => { if (game.mode === 'play' && !game.S.win) show('pause'); };
 function muteUi() { document.querySelectorAll('.mute').forEach(b => { b.textContent = save.mute ? 'Звук выключен' : 'Звук включён'; b.setAttribute('aria-pressed', !save.mute); }); }
 document.querySelectorAll('.mute').forEach(b => b.onclick = () => { audio(); save.mute = !save.mute; store(); muteUi(); }); muteUi();
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (game.mode === 'play' && !game.S.win) show('pause'); else if (game.mode === 'pause') show('play'); return; }
-  if (game.mode !== 'play') return; if (e.code === 'KeyR' && !e.repeat) { if (!game.S.win && !game.S.dead) { kill(game.S); onEvent('die'); } return; }
-  const k = KEYMAP[e.code]; if (k) { e.preventDefault(); keys[k] = 1; }
+  if (game.mode !== 'play') return; if (e.code === 'KeyR' && !e.repeat) { toCheckpoint(); return; }
+  const k = KEYMAP[e.code]; if (k) { e.preventDefault(); setTouch(false); keys[k] = 1; }
 });
 addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; if (game.mode === 'play' && !game.S.win) show('pause'); });
-if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); LEVELS.touch = true; }
-const touches = new Map(), syncTouch = () => { for (const k in keys) keys[k] = 0; for (const k of touches.values()) if (k) keys[k] = 1; document.querySelectorAll('#pad button').forEach(b => b.classList.toggle('on', !!keys[b.dataset.k])); };
-const padAt = e => { const b = document.elementFromPoint(e.clientX, e.clientY); return b && b.closest('#pad button') ? b.closest('button').dataset.k : ''; };
-$('pad').addEventListener('pointerdown', e => { e.preventDefault(); if (e.target.hasPointerCapture && e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId); audio(); touches.set(e.pointerId, padAt(e)); syncTouch(); });
-addEventListener('pointermove', e => { if (touches.has(e.pointerId)) { const k = padAt(e); if (k !== touches.get(e.pointerId)) { touches.set(e.pointerId, k); syncTouch(); } } });
+// Касания: левая половина нижней зоны это джойстик (диагональ зажимает две кнопки сразу), правая это прыжок и трюк.
+const touches = new Map();
+function setTouch(on) { if (!!LEVELS.touch === on) return; LEVELS.touch = on; document.body.classList.toggle('touch', on); if (!on) { touches.clear(); syncTouch(); } }
+function syncTouch() { for (const k in keys) keys[k] = 0; for (const t of touches.values()) for (const k of t.ks) keys[k] = 1; document.querySelectorAll('#pad [data-k]').forEach(b => b.classList.toggle('on', !!keys[b.dataset.k]));
+  const held = [...touches.values()].some(t => t.stick); $('stick').classList.toggle('on', held); if (!held) $('stick').style.transform = $('knob').style.transform = ''; }
+// Коснулись мимо джойстика: он переезжает под палец, а после отпускания возвращается на место.
+const STICK_R = 46;
+function stickAt(e) {
+  const s = $('stick'), r = s.getBoundingClientRect(), t = { stick: true, cx: r.left + r.width / 2, cy: r.top + r.height / 2, ks: '' };
+  if (Math.hypot(e.clientX - t.cx, e.clientY - t.cy) > r.width / 2) {
+    const x = Math.max(r.width / 2, e.clientX), y = Math.min(innerHeight - r.height / 2, e.clientY); s.style.transform = `translate(${x - t.cx}px,${y - t.cy}px)`; t.cx = x; t.cy = y;
+  }
+  return t;
+}
+function stickMove(t, e) {
+  const x = e.clientX - t.cx, y = e.clientY - t.cy, d = Math.hypot(x, y), k = Math.min(1, STICK_R / (d || 1)); $('knob').style.transform = `translate(${x * k}px,${y * k}px)`;
+  t.ks = d < 14 ? '' : (x > d * .38 ? 'r' : x < -d * .38 ? 'l' : '') + (y > d * .6 ? 'd' : y < -d * .6 ? 'u' : '');
+}
+function actionKey(e) { // ближайшая из двух кнопок
+  const far = k => { const r = document.querySelector(`#pad [data-k=${k}]`).getBoundingClientRect(); return Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) - r.width / 2; };
+  return far('t') < far('s') ? 't' : 's';
+}
+if (matchMedia('(pointer: coarse)').matches) setTouch(true);
+// Некоторые телефоны называют себя устройством с мышью, поэтому верим и первому касанию.
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setTouch(true); }, true);
+$('pad').addEventListener('pointerdown', e => { e.preventDefault(); if (e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId); audio();
+  if (e.clientX >= innerWidth / 2) touches.set(e.pointerId, { ks: actionKey(e) }); else if (![...touches.values()].some(t => t.stick)) { const t = stickAt(e); touches.set(e.pointerId, t); stickMove(t, e); }
+  syncTouch();
+});
+addEventListener('pointermove', e => { const t = touches.get(e.pointerId); if (!t || !t.stick) return; const was = t.ks; stickMove(t, e); if (t.ks !== was) syncTouch(); });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (touches.delete(e.pointerId)) syncTouch(); });
 addEventListener('contextmenu', e => { if (e.target.closest('#pad')) e.preventDefault(); });
 
