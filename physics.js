@@ -10,14 +10,14 @@ const NOKEYS = { l: 0, r: 0, u: 0, d: 0, j: 0, s: 0, t: 0 };
 function newPlayer(x, feet) {
   return { x, y: feet - PH, vx: 0, vy: 0, h: PH, face: 1, st: 'free', gr: true, coy: 0, buf: 0, flip: 1, wr: TUNE.wallRunT, lastWall: 0,
     lock: 0, lockDir: 0, low: false, slide: 0, slideCd: 0, roll: false, stun: 0, wall: 0, k: 0, dur: 1, x0: 0, y0: 0, x1: 0, y1: 0, kv: 0,
-    hang: 0, cd: 0, bar: -1, trick: 0, flipT: 0, flipDir: 1, drop: 0, mover: -1, flow: 0, jumped: false, running: false, pj: 0, ps: 0, pt: 0, ran: 0, ranDir: 0 };
+    hang: 0, cd: 0, bar: -1, trick: 0, flipT: 0, flipDir: 1, drop: 0, mover: -1, flow: 0, jumped: false, running: false, pj: 0, ps: 0, pt: 0, ran: 0, ranDir: 0, air: false };
 }
 function newState(L) {
-  return { L, t: 0, p: newPlayer(L.start.x, L.start.y), cr: {}, got: 0, cp: -1, dead: 0, win: false, deaths: 0, ev: [],
+  return { L, t: 0, p: newPlayer(L.start.x, L.start.y), cr: {}, gl: {}, got: 0, cp: -1, dead: 0, win: false, deaths: 0, ev: [],
     fd: {}, fdCp: {}, sh: [], fire: -1, fgot: 0, fcd: 0, pf: 0, inv: 0, boss: null, bossDown: false, hit: null };
 }
-const tileAt = (S, c, r) => (c < 0 || c >= S.L.W) ? '#' : (r < 0 || r >= S.L.H) ? '' : S.L.grid[r * S.L.W + c];
-const solid = (S, c, r) => { const g = tileAt(S, c, r); return g === '#' || g === 'S' || (g === 'G' && !S.bossDown); };
+const tileAt = (S, c, r) => (c < 0 || c >= S.L.W) ? '#' : (r < 0 || r >= S.L.H) ? '' : S.L.grid[r * S.L.W + c] === 'W' && S.gl[c + ',' + r] !== undefined ? '' : S.L.grid[r * S.L.W + c];
+const solid = (S, c, r) => { const g = tileAt(S, c, r); return g === '#' || g === 'S' || g === 'W' || (g === 'G' && !S.bossDown); };
 const cell = v => Math.floor(v / T);
 function boxHits(S, x, y, w, h) {
   for (let r = cell(y); r <= cell(y + h - 0.01); r++) for (let c = cell(x); c <= cell(x + w - 0.01); c++) if (solid(S, c, r)) return true;
@@ -41,7 +41,7 @@ function respawn(S) {
   const c = S.cp >= 0 ? S.L.cps[S.cp] : null;
   S.p = c ? newPlayer(c.x - PW / 2, c.y) : newPlayer(S.L.start.x, S.L.start.y);
   S.p.pj = S.p.ps = S.p.pt = 1; // кнопка, зажатая ещё до падения, не считается новым нажатием
-  S.cr = {}; S.dead = 0; S.ev.push('respawn');
+  S.cr = {}; S.gl = {}; S.dead = 0; S.ev.push('respawn');
 }
 function refresh(p) { p.flip = 1; p.wr = TUNE.wallRunT; p.lastWall = 0; }
 function tween(p, st, x1, y1, dur, kv) { p.st = st; p.k = 0; p.dur = dur; p.x0 = p.x; p.y0 = p.y; p.x1 = x1; p.y1 = y1; p.kv = kv; p.vx = p.vy = 0; p.gr = false; p.mover = -1; }
@@ -94,6 +94,7 @@ function moveHero(S, i) {
     else if (i.d) { p.st = 'free'; p.cd = 0.4; p.vx = p.vy = 0; }
     return pickups(S);
   }
+  if (p.st === 'zip') { moveZip(S, i, jp); return pickups(S); }
   if (p.st === 'climb') {
     p.vx = dir * 150; p.vy = ((i.d ? 1 : 0) - (i.u ? 1 : 0)) * 200; if (dir) p.face = dir;
     const nx = p.x + p.vx * DT, ny = p.y + p.vy * DT;
@@ -134,6 +135,10 @@ function moveHero(S, i) {
     if (dir && (p.gr || p.lock <= 0)) p.face = dir;
   }
 
+  // поток воздуха подхватывает и с земли, если не прижиматься
+  const air = inVent(S, p); if (air && !p.air) refresh(p); p.air = air;
+  if (air && p.gr && !i.d && !p.low) { p.gr = false; p.coy = p.buf = 0; p.mover = -1; p.vy = -200; S.ev.push('lift'); }
+
   // прыжок, отскок, сальто
   p.coy = p.gr ? 0.09 : p.coy - DT;
   const headroom = !p.low || !boxHits(S, p.x, p.y + p.h - PH, PW, PH);
@@ -150,7 +155,8 @@ function moveHero(S, i) {
 
   // тяжесть, бег по стене, скольжение
   if (!p.gr) {
-    p.vy += TUNE.gravity * (p.vy < 0 && p.jumped && !i.j ? 2.2 : 1) * DT;
+    if (air && !i.d) p.vy += (-VENT.up - p.vy) * VENT.pull * DT;
+    else p.vy += TUNE.gravity * (p.vy < 0 && p.jumped && !i.j ? 2.2 : 1) * DT;
     if (p.wall && p.wall === dir) {
       if (i.j && p.wr > 0 && p.vy > -TUNE.wallRunV && p.vy < 260) { if (p.wr === TUNE.wallRunT) S.ev.push('wallrun'); p.wr = Math.max(0, p.wr - DT); p.vy = -TUNE.wallRunV; p.running = true; p.trick = 0; }
       else if (p.vy > TUNE.wallSlide) { p.vy = TUNE.wallSlide; p.trick = 0; p.flipT = 0; }
@@ -160,6 +166,7 @@ function moveHero(S, i) {
 
   // движение по x
   const wasGround = p.gr; let nx = p.x + p.vx * DT;
+  if (p.flipT > 0.05 || (p.low && p.slide > 0)) smash(S, nx, p.y, PW, p.h);
   if (boxHits(S, nx, p.y, PW, p.h)) {
     const s = Math.sign(p.vx) || 1, c = s > 0 ? cell(nx + PW - 0.01) : cell(nx), r = cell(p.y + p.h - 1), top = r * T;
     const step1 = solid(S, c, r) && !solid(S, c, r - 1) && !solid(S, c, r - 2) && !solid(S, c - s, r - 1) && !solid(S, c - s, r - 2);
@@ -172,6 +179,7 @@ function moveHero(S, i) {
   } else p.x = nx;
 
   // движение по y
+  if (!p.gr && (p.flipT > 0.05 || p.vy > 760) && smash(S, p.x, p.y + p.vy * DT + Math.sign(p.vy), PW, p.h)) p.vy *= 0.6;
   const feet0 = p.y + p.h, ny = p.y + p.vy * DT; let land = null, mv = -1;
   if (p.vy >= 0) {
     const f = ny + p.h + (p.gr ? 1 : 0);
@@ -210,7 +218,8 @@ function moveHero(S, i) {
   // стена рядом
   p.wall = 0;
   if (!p.gr && !p.low) {
-    const near = s => { const c = s > 0 ? cell(p.x + PW + 2) : cell(p.x - 2); return solid(S, c, cell(p.y + 14)) && solid(S, c, cell(p.y + 36)); };
+    const firm = (c, r) => solid(S, c, r) && !(p.flipT > 0.05 && tileAt(S, c, r) === 'W'); // в сальто стекло не стена, а цель
+    const near = s => { const c = s > 0 ? cell(p.x + PW + 2) : cell(p.x - 2); return firm(c, cell(p.y + 14)) && firm(c, cell(p.y + 36)); };
     p.wall = near(1) && (dir >= 0 || !near(-1)) ? 1 : near(-1) ? -1 : 0;
     if (p.wall) { if (p.lastWall && p.lastWall !== p.wall) { p.flip = 1; p.wr = TUNE.wallRunT; p.lastWall = 0; } }
     // край крыши
@@ -224,6 +233,7 @@ function moveHero(S, i) {
       else L.bars.forEach((b, n) => {
         if (p.st === 'free' && !i.d && p.vy > -560 && Math.abs(b.x - cx) < 24 && Math.abs(b.y - (p.y + 4)) < 26) { p.st = 'swing'; p.bar = n; p.k = p.coy = 0; p.trick = 0; p.flipT = 0; p.flow = Math.min(1, p.flow + 0.1); S.ev.push('grab'); }
       });
+      if (p.st === 'free' && !i.d && p.vy > -560) tryZip(S);
     }
   } else if (p.gr && i.u && !p.low && tileAt(S, cell(p.x + PW / 2), cell(p.y + p.h / 2)) === 'H' && p.cd <= 0) { p.st = 'climb'; p.gr = false; p.mover = -1; p.coy = 0; }
 

@@ -30,7 +30,7 @@ function score(S) {
   if (foe && !S.bossDown) { const left = foe.x1 / T; if (x > left) d = far[Math.floor(foe.y / T - 1) * L.W + Math.floor(left)] + Math.abs(S.boss.x / T - x) * .2; d += S.boss.hp * 20; }
   return d + rest[S.cp + 1];
 }
-const clone = S => ({ ...S, p: { ...S.p }, cr: { ...S.cr }, fd: { ...S.fd }, fdCp: { ...S.fdCp }, sh: S.sh.map(q => ({ ...q })), boss: S.boss && { ...S.boss }, ev: [] });
+const clone = S => ({ ...S, p: { ...S.p }, cr: { ...S.cr }, gl: { ...S.gl }, fd: { ...S.fd }, fdCp: { ...S.fdCp }, sh: S.sh.map(q => ({ ...q })), boss: S.boss && { ...S.boss }, ev: [] });
 let beam = [{ S: newState(L), up: null, k: 0, v: 0 }], best = 1e9, stale = 0, won = null;
 for (let depth = 0; depth < 1100 && beam.length && !won; depth++) {
   const next = new Map();

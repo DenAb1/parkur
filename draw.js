@@ -71,7 +71,7 @@ function drawWorld(g, S, view, time) {
     g.fillStyle = '#1d2730'; g.beginPath(); g.roundRect(a.x, a.y, m.w, 18, 4); g.fill(); g.fillStyle = '#ffd23f'; g.fillRect(a.x + 3, a.y + 1, m.w - 6, 5);
     g.fillStyle = '#ffd23f'; for (let i = 0; i < 5; i++) g.fillRect(a.x + 10 + i * (m.w - 20) / 5, a.y + 10, 10, 4);
   });
-  L.signs.forEach(s => sign(g, s)); drawFoes(g, S, time);
+  drawGadgets(g, S, view, time); L.signs.forEach(s => sign(g, s)); drawFoes(g, S, time);
   L.cps.forEach((c, n) => flag(g, c.x, c.y, n <= S.cp ? '#e5322d' : '#ffffff', 62, time, n <= S.cp));
   flag(g, L.goal.x, L.goal.y, '#e5322d', 108, time, true, true);
   L.stars.forEach((s, n) => { if (S.got & (1 << n)) return; const y = s.y + Math.sin(time * 3 + n) * 4; g.save(); g.translate(s.x, y); g.rotate(Math.sin(time * 1.6 + n) * .18); starPath(g, 17); g.fillStyle = '#1d2730'; g.fill(); starPath(g, 13); g.fillStyle = '#ffd23f'; g.fill(); g.restore(); });
@@ -160,6 +160,7 @@ function updateHero(S, dt) {
   else if (p.st === 'mantle') q = p.k / p.dur < .45 ? POSE.wall : POSE.mantle;
   else if (p.st === 'vault') { q = POSE.vault; rate = 30; }
   else if (p.st === 'swing') { q = POSE.swing; rot = -swingAngle(p) * p.face * 1; }
+  else if (p.st === 'zip') { q = POSE.swing; rot = -.35; }
   else if (p.st === 'climb') { H.phase += (Math.abs(p.vy) + Math.abs(p.vx)) * dt * .06; const a = Math.sin(H.phase); q = [0, -.2, 2.5 + a * .4, .3 - a * .3, 2.5 - a * .4, .3 + a * .3, .8 - a * .5, 1.3 - a * .6, .8 + a * .5, 1.3 + a * .6, 2]; }
   else if (p.stun > 0) q = POSE.stun;
   else if (p.trick > 0) { q = POSE.twist; rot = (1 - p.trick / TUNE.trickTime) * Math.PI * 2; rate = 30; }

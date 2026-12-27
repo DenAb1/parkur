@@ -5,7 +5,7 @@ const { T, LEVELS, DEMOS } = G;
 
 test('у каждого уровня есть запись, цвета и своё имя', () => {
   assert.equal(DEMOS.length, LEVELS.length); assert.equal(new Set(LEVELS.map(l => l.name)).size, LEVELS.length);
-  const pals = ['draw.js', 'draw-foes.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
+  const pals = ['draw.js', 'draw-foes.js', 'draw-gadgets.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
   for (const l of LEVELS) assert.match(pals, new RegExp(`^  ${l.pal}: \\{ sky`, 'm'), l.name);
 });
 LEVELS.forEach((def, n) => test(`${n + 1}. ${def.name}`, () => {
