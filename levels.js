@@ -144,4 +144,3 @@ const LEVELS = [
     B(90, 12, 3, 1); B(101, 12, 3, 1); star(102, 9); boss(103, 16, 89, 107); B(110, 0, 1, 11); gate(110, 11, 1, 5); goal(115, 16);
   } },
 ];
-if (typeof module !== 'undefined') module.exports = { LEVELS, makeLevel };

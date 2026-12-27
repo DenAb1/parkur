@@ -63,7 +63,7 @@ function step(S, i) {
   S.pf = i.f;
 
   const boxes = L.foes.map((f, n) => {
-    if (!alive(S, n)) { if (f.regen && S.t - S.fd[n] > 3.5) delete S.fd[n]; else return null; }
+    if (!alive(S, n)) { if (f.regen && S.t - S.fd[n] > 3.5 && !hitsBox(foeAt(f, S.t), p.x - 12, p.y - 12, PW + 24, p.h + 24)) delete S.fd[n]; else return null; } // не возвращаемся прямо в человечка
     if (f.k === 'boss') return S.boss && stepBoss(S, f, n);
     const b = foeAt(f, S.t);
     if (f.k === 'gun' && Math.floor((S.t + f.ph) / f.per) > Math.floor((S.t - DT + f.ph) / f.per) && Math.abs(cx - f.x) < 720 && (cx - f.x) * f.face > -40) {
@@ -105,4 +105,3 @@ function step(S, i) {
     if (p.st !== 'mantle' && p.st !== 'vault' && hitsBox(b, p.x + 5, p.y + 5, PW - 10, p.h - 8)) hurt(S);
   });
 }
-if (typeof module !== 'undefined') module.exports = { step };

@@ -1,17 +1,15 @@
 // Игра: ввод, камера, очки, звук, меню.
 const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
 const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 's', KeyX: 't', KeyK: 't', ShiftLeft: 't', ShiftRight: 't', KeyC: 'f', KeyF: 'f', KeyL: 'f' };
-const TRICKS = { flip: ['Сальто', 100], backflip: ['Заднее сальто', 150], twist: ['Твист', 200], walljump: ['Отскок', 120], wallrun: ['Бег по стене', 80], vault: ['Прыжок через ящик', 50], slide: ['Подкат', 60], roll: ['Перекат', 80], swing: ['Соскок с турника', 150], climb: ['Выход на крышу', 40],
-  stomp: ['Прыжок на врага', 150], kick: ['Удар сальто', 200], tackle: ['Подсечка', 180], burn: ['Фаербол', 100], bosshit: ['Попал!', 200], bossdown: ['Главный робот побеждён', 1500] };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let save = { best: {}, mute: false }; try { save = Object.assign(save, JSON.parse(localStorage.getItem('parkour') || '{}')); } catch (e) {}
+let save = readSave(null); try { save = readSave(localStorage.getItem('parkour')); } catch (e) {}
 const store = () => { try { localStorage.setItem('parkour', JSON.stringify(save)); } catch (e) {} };
 const gold = i => Math.round(DEMOS[i].t * 1.7);
 const fmt = t => { const m = Math.floor(t / 60), s = (t % 60).toFixed(1); return m + ':' + s.padStart(4, '0'); };
 
-const game = { mode: 'menu', lvl: 0, S: null, demo: 0, tick: 0, score: 0, chain: 0, chainT: 0, last: '', cam: { x: 0, y: 0 }, parts: [], shake: 0, time: 0, flowGain: .06 };
+const game = { mode: 'menu', lvl: 0, S: null, demo: 0, tick: 0, run: newRun(), cam: { x: 0, y: 0 }, parts: [], shake: 0, time: 0 };
 const keys = {}; let scale = 1, vw = 0, vh = 0, dpr = 1;
-function inputs() { const k = c => keys[c] ? 1 : 0; return { l: k('l'), r: k('r'), u: k('u'), d: k('d'), s: k('s'), t: k('t'), f: k('f'), j: k('s') || (LEVELS.touch ? 0 : k('u')), easy: LEVELS.touch ? 1 : 0 }; }
+function inputs() { const k = c => keys[c] ? 1 : 0; return { l: k('l'), r: k('r'), u: k('u'), d: k('d'), s: k('s'), t: k('t'), f: k('f'), j: k('s') || (DEVICE.touch ? 0 : k('u')), easy: DEVICE.touch ? 1 : 0 }; }
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1); const w = innerWidth, h = innerHeight; cv.width = w * dpr; cv.height = h * dpr;
   scale = Math.max(.35, Math.min(h / 640, w / 620)); vw = w / scale; vh = h / scale; bgCache = {};
@@ -38,38 +36,34 @@ function puff(x, y, n, col, v = 90) { for (let i = 0; i < n; i++) game.parts.pus
 function onEvent(e) {
   const S = game.S, p = S.p, fx = p.x + PW / 2, fy = p.y + p.h; sfx(e);
   if (e === 'land' || e === 'jump' || e === 'roll') puff(fx, fy, 5, '#fff8ea'); if (e === 'walljump') puff(fx - p.face * 12, fy - 20, 6, '#fff8ea');
-  if (e === 'star') puff(fx, p.y, 14, '#ffd23f', 180); if (e === 'stumble') { puff(fx, fy, 10, '#fff8ea', 150); game.shake = .25; endChain(); }
-  if (e === 'die') { puff(fx, Math.min(fy, game.cam.y + vh - 20), 16, '#e5322d', 200); game.shake = .3; endChain(); }
+  if (e === 'star') puff(fx, p.y, 14, '#ffd23f', 180); if (e === 'stumble') { puff(fx, fy, 10, '#fff8ea', 150); game.shake = .25; endChain(game.run); }
+  if (e === 'die') { puff(fx, Math.min(fy, game.cam.y + vh - 20), 16, '#e5322d', 200); game.shake = .3; endChain(game.run); }
   if (HITS.includes(e)) { const h = S.hit, n = e === 'bossdown' ? 50 : 14; puff(h.x, h.y, n, '#7a45d6', n > 14 ? 380 : 200); puff(h.x, h.y, n, e === 'burn' || n > 14 ? '#ff8a1f' : '#fff8ea', 160); game.shake = Math.max(game.shake, n > 14 ? .6 : .12); }
-  if (e === 'fireup' || e === 'burnout') puff(fx, p.y + 20, 20, '#ff8a1f', 200); if (e === 'burnout') { game.shake = .25; endChain(); }
+  if (e === 'fireup' || e === 'burnout') puff(fx, p.y + 20, 20, '#ff8a1f', 200); if (e === 'burnout') { game.shake = .25; endChain(game.run); }
   if (game.mode !== 'play') return;
   if (e === 'fireup') say('Огонь твой!'); if (e === 'burnout') say('Огонь спас'); if (e === 'nofire') say('Сделай трюк, чтобы разжечь огонь'); if (e === 'clang') say('Щит! Бей сверху или сзади'); if (e === 'bosswake') say('Главный робот');
   if (e === 'checkpoint') say('Чекпойнт'); if (e === 'win') finish();
-  const t = TRICKS[e]; if (t) {
-    game.chain = game.chainT > 0 ? game.chain + 1 : 1; game.chainT = 2.2; const mul = Math.min(8, game.chain), pts = Math.round(t[1] * mul * (game.last === e ? .5 : 1)); game.last = e; game.score += pts; p.flow = Math.min(1, p.flow + game.flowGain);
-    say(t[0] + (mul > 1 ? ' ×' + mul : ''), '+' + pts);
-  }
+  const t = addTrick(game.run, p, e); if (t) say(t.name + (t.mul > 1 ? ' ×' + t.mul : ''), '+' + t.pts);
 }
 const HITS = ['stomp', 'kick', 'tackle', 'burn', 'bosshit', 'bossdown'];
-function endChain() { game.chain = 0; game.chainT = 0; game.last = ''; }
 let sayT = 0; function say(a, b = '') { $('say').firstElementChild.textContent = a; $('say').lastElementChild.textContent = b; const el = $('say'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sayT = 1.3; }
 
 // ---------- ход игры ----------
 function show(m) { game.mode = m; document.body.dataset.mode = m; touches.clear(); syncTouch(); if (m === 'menu') menu(); const f = { menu: 'l' + game.lvl, pause: 'resume', result: 'next' }[m]; if (f && $(f)) $(f).focus({ preventScroll: true }); else cv.focus(); }
 function load(i) { game.S = newState(makeLevel(LEVELS[i])); game.tick = 0; game.parts = []; HERO.tail = []; snapCam(); }
-function start(i) { audio(); game.lvl = i; game.score = 0; endChain(); load(i); $('name').textContent = LEVELS[i].name; show('play'); }
+function start(i) { audio(); game.lvl = i; game.run = newRun(); load(i); $('name').textContent = LEVELS[i].name; show('play'); }
 function toCheckpoint() { if (!game.S.win && !game.S.dead) { kill(game.S); onEvent('die'); } }
 function toMenu() { game.demo = game.lvl; load(game.demo); show('menu'); }
 function finish() {
   const S = game.S, i = game.lvl, n = [0, 1, 2].filter(k => S.got & (1 << k)).length, b = save.best[i], rec = !b || S.t < b.t;
-  save.best[i] = { t: rec ? S.t : b.t, stars: Math.max(n, b ? b.stars : 0), score: Math.max(game.score, b ? b.score : 0) }; store();
+  save.best[i] = { t: rec ? S.t : b.t, stars: Math.max(n, b ? b.stars : 0), score: Math.max(game.run.score, b ? b.score : 0) }; store();
   setTimeout(() => {
     if (game.S !== S) return; $('rname').textContent = LEVELS[i].name; $('rtime').textContent = fmt(S.t); $('rgold').textContent = S.t <= gold(i) ? 'Быстрее золотого времени ' + fmt(gold(i)) : rec && b ? 'Новый личный рекорд' : 'Золотое время ' + fmt(gold(i));
-    $('rstars').textContent = n + ' из 3'; $('rscore').textContent = game.score; $('rfalls').textContent = S.deaths; $('next').textContent = i + 1 < LEVELS.length ? 'Дальше: ' + LEVELS[i + 1].name : 'В меню'; $('rmenu').hidden = i + 1 === LEVELS.length; show('result');
+    $('rstars').textContent = n + ' из 3'; $('rscore').textContent = game.run.score; $('rfalls').textContent = S.deaths; $('next').textContent = i + 1 < LEVELS.length ? 'Дальше: ' + LEVELS[i + 1].name : 'В меню'; $('rmenu').hidden = i + 1 === LEVELS.length; show('result');
   }, 1100);
 }
 function camTarget() {
-  const p = game.S.p, L = game.S.L, look = game.mode === 'menu' ? 0 : p.face * 60 + p.vx * .16; low = LEVELS.touch && vw > vh; let x = p.x + look - vw * (game.mode === 'menu' ? (vw > 800 ? .72 : .5) : .42), y = p.y - vh * (game.mode === 'menu' || low ? .36 : .52);
+  const p = game.S.p, L = game.S.L, look = game.mode === 'menu' ? 0 : p.face * 60 + p.vx * .16, low = DEVICE.touch && vw > vh; let x = p.x + look - vw * (game.mode === 'menu' ? (vw > 800 ? .72 : .5) : .42), y = p.y - vh * (game.mode === 'menu' || low ? .36 : .52);
   const W = L.W * T, H = L.H * T; x = W < vw ? (W - vw) / 2 : Math.max(0, Math.min(W - vw, x)); if (game.mode !== 'menu') y = Math.min(H - vh * (low ? .62 : 1), y); /* на лежачем телефоне низ экрана занят кнопками */ return { x, y };
 }
 function snapCam() { if (game.S) game.cam = camTarget(); }
@@ -78,12 +72,12 @@ function update(dt) {
   game.acc = (game.acc || 0) + dt; while (game.acc >= DT) {
     game.acc -= DT; let i;
     if (game.mode === 'menu') {
-      const d = DEMOS[game.demo], a = d.path.charCodeAt(Math.floor(game.tick / 8)) - 97, ks = DEMO_KEYS[a] || '', has = c => ks.includes(c) ? 1 : 0; i = { l: has('l'), r: has('r'), u: has('u'), d: has('d'), s: has('s'), t: 0, f: has('f'), j: has('s') || has('u') }; game.tick++;
-      if (game.tick / 8 > d.path.length + 25) { load(game.demo); return; }
+      const d = DEMOS[game.demo]; i = demoInput(d, game.tick++);
+      if (demoOver(d, game.tick)) { load(game.demo); return; }
     } else i = inputs();
     step(S, i); for (const e of S.ev.slice()) onEvent(e); updateHero(S, DT);
   }
-  if (game.chainT > 0) { game.chainT -= dt; if (game.chainT <= 0) endChain(); }
+  tickChain(game.run, dt);
   if (sayT > 0 && (sayT -= dt) <= 0) $('say').classList.remove('pop');
   const c = camTarget(), k = 1 - Math.exp(-7 * dt); if (!S.dead) { game.cam.x += (c.x - game.cam.x) * k; game.cam.y += (c.y - game.cam.y) * k; }
   game.shake = Math.max(0, game.shake - dt);
@@ -97,7 +91,7 @@ function render(dt) {
   if (!S.dead) { if (S.inv > 0 && Math.sin(S.t * 40) > 0) g.globalAlpha = .35; drawHero(g, S, dt); g.globalAlpha = 1; }
   for (const a of game.parts) { g.globalAlpha = a.t / a.life * .85; g.fillStyle = a.col; g.beginPath(); g.arc(a.x, a.y, a.r * (a.t / a.life), 0, 7); g.fill(); } g.globalAlpha = 1; g.restore();
   if (game.mode === 'play') {
-    $('time').textContent = fmt(S.t); $('score').textContent = game.score; $('flow').style.width = S.p.flow * 100 + '%';
+    $('time').textContent = fmt(S.t); $('score').textContent = game.run.score; $('flow').style.width = S.p.flow * 100 + '%';
     if ($('fire').dataset.n !== String(S.fire)) { $('fire').dataset.n = S.fire; $('fire').hidden = $('shoot').hidden = S.fire < 0; $('fire').innerHTML = 'Огонь ' + Array.from({ length: FIRE.max }, (_, k) => `<i class="${k < S.fire ? 'on' : ''}"></i>`).join(''); $('shoot').classList.toggle('empty', S.fire < 1); }
     const n = [0, 1, 2].filter(k => S.got & (1 << k)).length; if ($('stars').dataset.n !== String(n)) { $('stars').dataset.n = n; $('stars').innerHTML = [0, 1, 2].map(k => star(k < n)).join(''); }
   }
@@ -117,14 +111,16 @@ document.querySelectorAll('.mute').forEach(b => b.onclick = () => { audio(); sav
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (game.mode === 'play' && !game.S.win) show('pause'); else if (game.mode === 'pause') show('play'); return; }
+  if (e.repeat && game.mode !== 'play' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); return; } // прыжок, зажатый на финише, не должен нажать «Дальше»
   if (game.mode !== 'play') return; if (e.code === 'KeyR' && !e.repeat) { toCheckpoint(); return; }
   const k = KEYMAP[e.code]; if (k) { e.preventDefault(); setTouch(false); keys[k] = 1; }
 });
 addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = 0; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = 0; if (game.mode === 'play' && !game.S.win) show('pause'); });
+function leave() { for (const k in keys) keys[k] = 0; if (game.mode === 'play' && !game.S.win) show('pause'); }
+addEventListener('blur', leave); document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 // Касания: левая половина нижней зоны это джойстик (диагональ зажимает две кнопки сразу), правая это прыжок, трюк и огонь.
 const touches = new Map();
-function setTouch(on) { if (!!LEVELS.touch === on) return; LEVELS.touch = on; document.body.classList.toggle('touch', on); if (!on) { touches.clear(); syncTouch(); } }
+function setTouch(on) { if (!!DEVICE.touch === on) return; DEVICE.touch = on; document.body.classList.toggle('touch', on); if (!on) { touches.clear(); syncTouch(); } }
 function syncTouch() { for (const k in keys) keys[k] = 0; for (const t of touches.values()) for (const k of t.ks) keys[k] = 1; document.querySelectorAll('#pad [data-k]').forEach(b => b.classList.toggle('on', !!keys[b.dataset.k]));
   const held = [...touches.values()].some(t => t.stick); $('stick').classList.toggle('on', held); if (!held) $('stick').style.transform = $('knob').style.transform = ''; }
 // Коснулись мимо джойстика: он переезжает под палец, а после отпускания возвращается на место.
@@ -157,10 +153,10 @@ addEventListener('contextmenu', e => { if (e.target.closest('#pad')) e.preventDe
 
 function boot(d) {
   resize();
-  if (d && d.S && LEVELS[d.lvl]) { game.lvl = d.lvl; load(d.lvl); game.S = Object.assign(game.S, d.S, { L: game.S.L }); game.score = d.score || 0; $('name').textContent = LEVELS[d.lvl].name; snapCam(); show('pause'); }
+  if (d && d.S && LEVELS[d.lvl]) { game.lvl = d.lvl; load(d.lvl); game.S = Object.assign(game.S, d.S, { L: game.S.L }); game.run.score = d.score || 0; $('name').textContent = LEVELS[d.lvl].name; snapCam(); show('pause'); }
   else { load(0); show('menu'); }
   requestAnimationFrame(loop);
 }
 const hot = window.claude && window.claude.hot;
-if (hot && hot.snapshot) hot.snapshot(() => (game.mode === 'play' || game.mode === 'pause') && !game.S.win ? { lvl: game.lvl, score: game.score, S: { ...game.S, L: null } } : {});
+if (hot && hot.snapshot) hot.snapshot(() => (game.mode === 'play' || game.mode === 'pause') && !game.S.win ? { lvl: game.lvl, score: game.run.score, S: { ...game.S, L: null } } : {});
 if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);

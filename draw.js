@@ -1,4 +1,5 @@
 // Рисование: город, препятствия, человечек.
+const DEVICE = { touch: false }; // true, когда играют пальцами
 const PAL = {
   morning: { sky: ['#6fc3d6', '#ffe2b8'], sun: ['#fff4d6', 0.72, 0.34, 70], far: '#b9d3c9', mid: '#8fb7b5', near: '#5f929a', wall: ['#e0694a', '#efa04f', '#d9563f'], shade: '#00000026', roof: '#fff3dc', win: '#8a3527', lit: '#ffe9ae', block: '#c44a37', fog: '#ffe2b8' },
   court: { sky: ['#f7a58b', '#ffe0c2'], sun: ['#fff0dc', 0.2, 0.28, 54], far: '#eeb9a0', mid: '#d98f82', near: '#a9606a', wall: ['#2f8f8a', '#24777a', '#3aa394'], shade: '#00000030', roof: '#ffeeda', win: '#134a50', lit: '#ffd98a', block: '#1f6469', fog: '#ffd3b5' },
@@ -119,7 +120,7 @@ function mesh(g, r) {
   g.lineWidth = 5; g.strokeStyle = '#1d2730'; g.strokeRect(x, y, w, h);
 }
 function sign(g, s) {
-  if (LEVELS.touch) s = { x: s.x, y: s.y, text: s.text.replace('пробел: прыжок', 'кнопка «Прыжок»').replace('пробел', '«Прыжок»').replace('C: фаербол', 'кнопка «Огонь»: фаербол') };
+  if (DEVICE.touch) s = { x: s.x, y: s.y, text: s.text.replace('пробел: прыжок', 'кнопка «Прыжок»').replace('пробел', '«Прыжок»').replace('C: фаербол', 'кнопка «Огонь»: фаербол') };
   g.font = '600 15px Rubik, sans-serif'; const w = g.measureText(s.text).width + 22, x = s.x, y = s.y - 128;
   g.fillStyle = '#1d2730'; g.fillRect(x + w / 2 - 2, y + 20, 4, 108); g.beginPath(); g.roundRect(x, y, w, 32, 6); g.fill(); g.fillStyle = '#fff6e4'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(s.text, x + 11, y + 17);
 }

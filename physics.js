@@ -1,5 +1,5 @@
 // Физика человечка. Не знает про экран: на входе состояние и нажатия, на выходе новое состояние и события.
-const T = 40, DT = 1 / 120, PW = 22, PH = 52, PLOW = 28;
+const T = 40, DT = 1 / 120, PW = 22, PH = 52, PLOW = 28, FLAG_UP = 240;
 const TUNE = {
   gravity: 2000, maxFall: 1100, run: 330, flowRun: 70, jump: 720, flip: 640,
   wallJumpX: 350, wallJumpY: 690, wallRunV: 430, wallRunT: 0.2, wallSlide: 120,
@@ -40,6 +40,7 @@ function kill(S) { if (!S.dead) { S.dead = 0.75; S.deaths++; S.ev.push('die'); }
 function respawn(S) {
   const c = S.cp >= 0 ? S.L.cps[S.cp] : null;
   S.p = c ? newPlayer(c.x - PW / 2, c.y) : newPlayer(S.L.start.x, S.L.start.y);
+  S.p.pj = S.p.ps = S.p.pt = 1; // кнопка, зажатая ещё до падения, не считается новым нажатием
   S.cr = {}; S.dead = 0; S.ev.push('respawn');
 }
 function refresh(p) { p.flip = 1; p.wr = TUNE.wallRunT; p.lastWall = 0; }
@@ -58,9 +59,9 @@ function moveHero(S, i) {
   if (S.dead) { S.dead -= DT; if (S.dead <= 0) respawn(S); return; }
   for (const k in S.cr) if (S.t - S.cr[k] > 2.6) delete S.cr[k];
 
-  if (p.stun > 0) { p.stun -= DT; i = NOKEYS; }
+  const held = i; if (p.stun > 0) { p.stun -= DT; i = NOKEYS; }
   const jp = i.j && !p.pj, sp = i.s && !p.ps, tp = i.t && !p.pt;
-  p.pj = i.j; p.ps = i.s; p.pt = i.t;
+  p.pj = held.j; p.ps = held.s; p.pt = held.t;
   p.buf = jp ? 0.12 : p.buf - DT;
   for (const k of ['lock', 'cd', 'slideCd', 'drop', 'flipT']) if (p[k] > 0) p[k] -= DT;
   p.flow = Math.max(0, p.flow - DT * 0.06);
@@ -109,7 +110,7 @@ function moveHero(S, i) {
   if (p.mover >= 0) {
     const a = moverAt(L.movers[p.mover], tPrev), b = moverAt(L.movers[p.mover], S.t);
     if (!boxHits(S, p.x + b.x - a.x, p.y, PW, p.h)) p.x += b.x - a.x;
-    p.y += b.y - a.y;
+    if (!boxHits(S, p.x, p.y + b.y - a.y, PW, p.h) || b.y > a.y) p.y += b.y - a.y; else p.mover = -1; // прижало к потолку: платформа уходит без нас
   }
 
   // подкат и присед; на телефоне (i.easy) разбег помним четверть секунды: палец не успевает мгновенно перейти с «вправо» на «вниз»
@@ -182,7 +183,7 @@ function moveHero(S, i) {
       }
       L.movers.forEach((m, n) => {
         const a = moverAt(m, tPrev), b = moverAt(m, S.t);
-        if (p.x + PW > b.x && p.x < b.x + m.w && (p.mover === n ? p.gr : (feet0 <= a.y + 2 && f >= b.y)) && (land === null || b.y <= land)) { land = b.y; mv = n; }
+        if (p.x + PW > b.x && p.x < b.x + m.w && (p.mover === n ? p.gr : (feet0 <= a.y + 2 && f >= b.y)) && (land === null || b.y <= land) && !boxHits(S, p.x, b.y - p.h, PW, p.h)) { land = b.y; mv = n; }
       });
     }
   }
@@ -216,15 +217,15 @@ function moveHero(S, i) {
     const s = dir || p.face, c = s > 0 ? cell(p.x + PW + 3) : cell(p.x - 3), r = Math.round(p.y / T), own = c - s;
     if (p.cd <= 0 && p.vy > -460 && (dir === s || p.vy > 0) && !i.d && Math.abs(p.y - r * T) <= 10 && r > 0 &&
       solid(S, c, r) && !solid(S, c, r - 1) && !solid(S, c, r - 2) && !solid(S, own, r - 1) && !solid(S, own, r - 2) && p.lock <= 0) {
-      p.st = 'hang'; p.hang = 0; p.y1 = r * T; p.y = r * T; p.vx = p.vy = 0; p.face = s; p.x = s > 0 ? c * T - PW : (c + 1) * T; p.trick = 0; p.flipT = 0; refresh(p); S.ev.push('grab');
+      p.st = 'hang'; p.hang = p.coy = 0; p.y1 = r * T; p.y = r * T; p.vx = p.vy = 0; p.face = s; p.x = s > 0 ? c * T - PW : (c + 1) * T; p.trick = 0; p.flipT = 0; refresh(p); S.ev.push('grab');
     } else if (p.cd <= 0) {
       const cx = p.x + PW / 2;
-      if (tileAt(S, cell(cx), cell(p.y + p.h / 2)) === 'H' && !i.d && (i.u || p.vy > 0)) { p.st = 'climb'; p.vx = p.vy = 0; p.trick = 0; p.flipT = 0; S.ev.push('grab'); }
+      if (tileAt(S, cell(cx), cell(p.y + p.h / 2)) === 'H' && !i.d && (i.u || p.vy > 0)) { p.st = 'climb'; p.vx = p.vy = p.coy = 0; p.trick = 0; p.flipT = 0; S.ev.push('grab'); }
       else L.bars.forEach((b, n) => {
-        if (p.st === 'free' && !i.d && p.vy > -560 && Math.abs(b.x - cx) < 24 && Math.abs(b.y - (p.y + 4)) < 26) { p.st = 'swing'; p.bar = n; p.k = 0; p.trick = 0; p.flipT = 0; p.flow = Math.min(1, p.flow + 0.1); S.ev.push('grab'); }
+        if (p.st === 'free' && !i.d && p.vy > -560 && Math.abs(b.x - cx) < 24 && Math.abs(b.y - (p.y + 4)) < 26) { p.st = 'swing'; p.bar = n; p.k = p.coy = 0; p.trick = 0; p.flipT = 0; p.flow = Math.min(1, p.flow + 0.1); S.ev.push('grab'); }
       });
     }
-  } else if (p.gr && i.u && !p.low && tileAt(S, cell(p.x + PW / 2), cell(p.y + p.h / 2)) === 'H' && p.cd <= 0) { p.st = 'climb'; p.gr = false; p.mover = -1; }
+  } else if (p.gr && i.u && !p.low && tileAt(S, cell(p.x + PW / 2), cell(p.y + p.h / 2)) === 'H' && p.cd <= 0) { p.st = 'climb'; p.gr = false; p.mover = -1; p.coy = 0; }
 
   if (p.y > L.H * T + 60) return kill(S);
   for (let r = cell(p.y); r <= cell(p.y + p.h - 1); r++) for (let c = cell(p.x + 5); c <= cell(p.x + PW - 5); c++)
@@ -234,8 +235,9 @@ function moveHero(S, i) {
 const swingAngle = p => Math.sin(p.k * 5) * 0.95 * (p.k < 0.01 ? 0 : 1);
 function onlyOneWay(S) { return !boxHits(S, S.p.x, S.p.y + 2, PW, S.p.h); }
 function pickups(S) {
-  const p = S.p, L = S.L, cx = p.x + PW / 2, cy = p.y + p.h / 2;
+  const p = S.p, L = S.L, cx = p.x + PW / 2, cy = p.y + p.h / 2, feet = p.y + p.h;
+  const passed = q => Math.abs(q.x - cx) < 24 && feet - q.y < 60 && q.y - feet < FLAG_UP; // флаг засчитывается и в прыжке над ним
   L.stars.forEach((s, n) => { if (!(S.got & (1 << n)) && Math.abs(s.x - cx) < 30 && Math.abs(s.y - cy) < 44) { S.got |= 1 << n; S.ev.push('star'); } });
-  L.cps.forEach((c, n) => { if (n > S.cp && Math.abs(c.x - cx) < 24 && Math.abs(c.y - (p.y + p.h)) < 70) { S.cp = n; S.ev.push('checkpoint'); } });
-  if (Math.abs(L.goal.x - cx) < 24 && Math.abs(L.goal.y - (p.y + p.h)) < 60) { S.win = true; S.ev.push('win'); }
+  L.cps.forEach((c, n) => { if (n > S.cp && passed(c)) { S.cp = n; S.ev.push('checkpoint'); } });
+  if (passed(L.goal)) { S.win = true; S.ev.push('win'); }
 }

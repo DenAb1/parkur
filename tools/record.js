@@ -1,17 +1,13 @@
 // Ищет прохождение уровня перебором нажатий и печатает запись для demos.js.
 // node tools/record.js <номер с 1> [ширина поиска] [nofire]   поиск, с nofire без фаерболов
 // node tools/record.js check                                  все записи из demos.js доходят до финиша?
-const fs = require('fs'), path = require('path');
-const src = ['levels', 'physics', 'foes', 'demos'].map(f => fs.readFileSync(path.join(__dirname, '..', f + '.js'), 'utf8')).join('\n');
-const { LEVELS, makeLevel, step, newState, DEMOS, DEMO_KEYS, T, PW } = new Function(src + '\nreturn { LEVELS, makeLevel, step, newState, DEMOS, DEMO_KEYS, T, PW };')();
-const input = ks => { const h = c => ks.includes(c) ? 1 : 0; return { l: h('l'), r: h('r'), u: h('u'), d: h('d'), s: h('s'), t: 0, f: h('f'), j: h('s') || h('u') }; };
-const KEYS = DEMO_KEYS.map(input), HOLD = 8;
+const { LEVELS, makeLevel, step, newState, DEMOS, DEMO_INPUTS: KEYS, DEMO_HOLD: HOLD, demoInput, demoOver, T, PW } = require('./load')();
 
 if (process.argv[2] === 'check') {
   let bad = 0;
   LEVELS.forEach((d, n) => {
     if (!DEMOS[n]) { bad++; return console.log(n + 1, d.name, 'нет записи'); }
-    const S = newState(makeLevel(d)); let q = 0; while (!S.win && !S.deaths && q < (DEMOS[n].path.length + 25) * HOLD) { step(S, KEYS[DEMOS[n].path.charCodeAt(Math.floor(q / HOLD)) - 97] || input('')); q++; }
+    const S = newState(makeLevel(d)); let q = 0; while (!S.win && !S.deaths && !demoOver(DEMOS[n], q)) step(S, demoInput(DEMOS[n], q++));
     if (!S.win) bad++; console.log(n + 1, d.name, S.win ? 'финиш ' + S.t.toFixed(1) : 'НЕ ДОШЁЛ', 'побеждено ' + Object.keys(S.fd).length + ' из ' + S.L.foes.length);
   });
   process.exit(bad ? 1 : 0);
