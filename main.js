@@ -7,7 +7,7 @@ const store = () => { try { localStorage.setItem('parkour', JSON.stringify(save)
 const gold = i => Math.round(DEMOS[i].t * 1.7);
 const fmt = t => { const m = Math.floor(t / 60), s = (t % 60).toFixed(1); return m + ':' + s.padStart(4, '0'); };
 
-const game = { mode: 'menu', lvl: 0, S: null, demo: 0, tick: 0, run: newRun(), cam: { x: 0, y: 0 }, parts: [], shake: 0, time: 0 };
+const game = { mode: 'menu', lvl: 0, S: null, demo: 0, tick: 0, run: newRun(), cam: { x: 0, y: 0 }, marks: [], acc: 0, parts: [], shake: 0, time: 0 };
 const keys = {}; let scale = 1, vw = 0, vh = 0, dpr = 1;
 function inputs() { const k = c => keys[c] ? 1 : 0; return { l: k('l'), r: k('r'), u: k('u'), d: k('d'), s: k('s'), t: k('t'), f: k('f'), j: k('s') || (DEVICE.touch ? 0 : k('u')), easy: DEVICE.touch ? 1 : 0 }; }
 function resize() {
@@ -63,29 +63,26 @@ function finish() {
     $('rstars').textContent = n + ' из 3'; $('rscore').textContent = game.run.score; $('rfalls').textContent = S.deaths; $('next').textContent = i + 1 < LEVELS.length ? 'Дальше: ' + LEVELS[i + 1].name : 'В меню'; $('rmenu').hidden = i + 1 === LEVELS.length; show('result');
   }, 1100);
 }
-function camTarget() {
-  const p = game.S.p, L = game.S.L, look = game.mode === 'menu' ? 0 : p.face * 60 + p.vx * .16, low = DEVICE.touch && vw > vh; let x = p.x + look - vw * (game.mode === 'menu' ? (vw > 800 ? .72 : .5) : .42), y = p.y - vh * (game.mode === 'menu' || low ? .36 : .52);
-  const W = L.W * T, H = L.H * T; x = W < vw ? (W - vw) / 2 : Math.max(0, Math.min(W - vw, x)); if (game.mode !== 'menu') y = Math.min(H - vh * (low ? .62 : 1), y); /* на лежачем телефоне низ экрана занят кнопками */ return { x, y };
-}
-function snapCam() { if (game.S) game.cam = camTarget(); }
+const camView = () => ({ vw, vh, menu: game.mode === 'menu', low: DEVICE.touch && vw > vh });
+function snapCam() { if (!game.S) return; game.cam = newCam(game.S.p); Object.assign(game.cam, camTarget(game.cam, game.S.p, game.S.L, camView())); game.marks = []; }
 function update(dt) {
   game.time += dt; const S = game.S; let n = 0;
-  game.acc = (game.acc || 0) + dt; while (game.acc >= DT) {
+  game.acc += dt; while (game.acc >= DT) {
     game.acc -= DT; let i;
     if (game.mode === 'menu') {
       const d = DEMOS[game.demo]; i = demoInput(d, game.tick++);
       if (demoOver(d, game.tick)) { load(game.demo); return; }
     } else i = inputs();
-    step(S, i); for (const e of S.ev.slice()) onEvent(e); updateHero(S, DT);
+    game.marks = markMoves(S, game.cam); step(S, i); for (const e of S.ev.slice()) onEvent(e); updateHero(S, DT); if (!S.dead) followCam(game.cam, S.p, S.L, camView(), DT);
   }
   tickChain(game.run, dt);
   if (sayT > 0 && (sayT -= dt) <= 0) $('say').classList.remove('pop');
-  const c = camTarget(), k = 1 - Math.exp(-7 * dt); if (!S.dead) { game.cam.x += (c.x - game.cam.x) * k; game.cam.y += (c.y - game.cam.y) * k; }
   game.shake = Math.max(0, game.shake - dt);
   const p = S.p; if (p.low && p.slide > 0 && Math.random() < .5) puff(p.x + PW / 2, p.y + p.h, 1, '#fff8ea', 50);
   for (const q of game.parts) { q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 200 * dt; } game.parts = game.parts.filter(q => q.t > 0);
 }
-function render(dt) {
+function render(dt) { drawBetween(game.marks, game.acc / DT, () => draw(dt)); }
+function draw(dt) {
   const S = game.S, q = calm ? 0 : game.shake * 22, cam = { x: game.cam.x + (Math.random() - .5) * q, y: game.cam.y + (Math.random() - .5) * q, w: vw, h: vh };
   g.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); drawBack(g, vw, vh, scale * dpr, S.L, cam, game.time); if (PAL[S.L.pal].snow) drawSnow(g, vw, vh, cam, calm ? 0 : game.time);
   g.save(); g.translate(-cam.x, -cam.y); drawWorld(g, S, cam, game.time);
