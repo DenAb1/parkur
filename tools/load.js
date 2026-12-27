@@ -1,7 +1,7 @@
 // Собирает файлы игры без экрана, чтобы запускать их в node: для tools/record.js и тестов.
 // Игра живёт без сборки, её файлы делят общую область видимости, поэтому здесь они склеиваются в том же порядке, что в index.html.
 const fs = require('fs'), path = require('path');
-const FILES = ['levels', 'physics', 'gadgets', 'foes', 'demos', 'score'];
+const FILES = ['levels', 'physics', 'gadgets', 'foes', 'demos', 'score', 'camera'];
 module.exports = () => {
   const src = FILES.map(f => fs.readFileSync(path.join(__dirname, '..', f + '.js'), 'utf8')).join('\n');
   const names = [...src.matchAll(/^(?:function|const) ([A-Za-z_]\w*)/gm)].map(m => m[1]);
