@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Паркур по крышам</title>
+<meta name="claude:search" content="Браузерная 2D-игра про паркур, платформер с видом сбоку. Человечек в красной толстовке бежит по крышам, делает сальто, отскакивает от стен, карабкается, катится в подкате и раскачивается на турниках. Шесть уровней, звёзды, время и очки за трюки. Плоская яркая графика города. Parkour platformer, runner, игра на клавиатуре и телефоне.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Rubik:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1d2730;--paper:#fff6e4;--red:#d92a26;--yel:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--ink)}
+body{color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+button{font:600 16px/1.2 Rubik,system-ui,sans-serif;color:var(--ink);background:var(--paper);border:0;border-radius:8px;min-height:46px;padding:10px 18px;cursor:pointer;touch-action:manipulation}
+button:hover{background:#fff}button:focus-visible{outline:4px solid var(--yel);outline-offset:2px}
+.main{background:var(--red);color:#fff}.main:hover{background:#bd1f1c}
+h1,h2{font:400 clamp(40px,9vw,92px)/.95 "Dela Gothic One",Rubik,sans-serif;margin:0}h2{font-size:clamp(28px,5vw,40px);line-height:1.05}
+section,#hud,#pad,#say{position:fixed;display:none}
+[data-mode=menu] #menu,[data-mode=pause] #paused,[data-mode=result] #result{display:flex}
+#menu{inset:0;flex-direction:column;justify-content:space-between;gap:16px;padding:clamp(16px,3vw,36px);overflow-y:auto}
+#menu h1{color:var(--paper);-webkit-text-stroke:14px var(--ink);paint-order:stroke fill;padding:6px}
+.foot{background:var(--ink);color:var(--paper);margin:auto calc(-1*clamp(16px,3vw,36px)) calc(-1*clamp(16px,3vw,36px));padding:18px clamp(16px,3vw,36px)}
+#levels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+#levels button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;padding:0 10px 10px;text-align:left;overflow:hidden;align-content:start}
+#levels i{grid-column:1/-1;height:46px;margin:0 -10px 6px;background:linear-gradient(90deg,transparent 0 12%,var(--w) 12% 40%,transparent 40% 55%,var(--w) 55% 100%) bottom/100% 18px no-repeat,linear-gradient(90deg,transparent 0 62%,var(--w) 62% 88%,transparent 88%) bottom/100% 32px no-repeat,linear-gradient(var(--a),var(--b))}
+#levels b{grid-column:1/-1;font-weight:800}#levels small{font-size:14px;font-weight:400}
+svg{width:17px;height:17px;fill:#1d273033}svg.on{fill:#f0a800}#levels span{white-space:nowrap}
+.keys{display:flex;flex-wrap:wrap;gap:8px 20px;margin:14px 0 0;padding:0;list-style:none;font-size:15px;align-items:center}
+kbd{font:600 14px Rubik,sans-serif;background:var(--paper);color:var(--ink);border-radius:5px;padding:3px 8px;margin-right:6px}
+.keys button{min-height:44px;margin-left:auto;background:#34434f;color:var(--paper)}
+#hud{top:0;left:0;right:0;padding:12px 16px;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+[data-mode=play] #hud{display:flex}#hud>div{background:var(--ink);color:var(--paper);border-radius:8px;padding:8px 14px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
+#hud button{pointer-events:auto;flex:none}[hidden]{display:none}#time,#score,dd{font-variant-numeric:tabular-nums;font-weight:800}#stars{display:flex}#stars svg{fill:#ffffff40}#stars svg.on{fill:var(--yel)}
+.bar{width:90px;height:8px;background:#ffffff30;border-radius:4px;overflow:hidden;display:block}#flow{display:block;height:100%;width:0;background:var(--yel)}
+#hud label{display:flex;gap:8px;align-items:center;font-size:14px}
+#say{left:0;right:0;top:17%;text-align:center;pointer-events:none;font:400 clamp(22px,4vw,34px)/1.1 "Dela Gothic One",Rubik,sans-serif;color:var(--paper);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
+#say b{font-weight:400;color:var(--yel);margin-left:12px}[data-mode=play] #say.pop{display:block;animation:p .25s ease-out}@keyframes p{from{transform:scale(.6)}60%{transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){#say.pop{animation:none!important}}
+.card{inset:0;align-items:center;justify-content:center;background:#1d273099;padding:16px}.card>div{background:var(--paper);border-radius:14px;padding:26px;width:min(430px,100%);max-height:100%;overflow:auto;display:grid;gap:12px}
+.card button:not(.main){background:#ecdcbd}.card p{margin:0}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:0;font-size:17px}dd{margin:0;text-align:right}#rtime{font:400 54px/1 "Dela Gothic One",Rubik,sans-serif;color:var(--red)}
+.touch[data-mode=play] #pad{display:block}#pad{left:0;right:0;bottom:0;height:0}
+#pad button{position:absolute;width:64px;height:64px;padding:0;border-radius:50%;background:#1d2730aa;color:var(--paper);font-size:22px;touch-action:none}#pad button.on{background:var(--red)}
+#pad button.big{width:84px;height:84px;font-size:15px}.touch .kb{display:none}body:not(.touch) .tc{display:none}
+@media(max-width:900px){#levels{grid-template-columns:repeat(3,minmax(0,1fr))}#levels i{height:36px}}
+@media(max-width:420px){#levels{gap:8px}#levels button{font-size:14px;padding:0 8px 8px}#levels i{margin:0 -8px 4px}#levels span{grid-column:1/-1}#hud{padding:8px}}
+</style></head><body data-mode="menu">
+<canvas id="c" tabindex="-1" aria-label="Игровое поле"></canvas>
+<div id="hud"><div><span id="name"></span><span id="time">0:00.0</span><span id="stars"></span><span>Очки <span id="score">0</span></span><label>Поток <span class="bar"><span id="flow"></span></span></label></div><button id="pause">Пауза</button></div>
+<div id="say" role="status"><span></span><b></b></div>
+<div id="pad"><button data-k="l" style="left:14px;bottom:62px" aria-label="Влево">◀</button><button data-k="r" style="left:132px;bottom:62px" aria-label="Вправо">▶</button><button data-k="u" style="left:73px;bottom:112px" aria-label="Вверх">▲</button><button data-k="d" style="left:73px;bottom:14px" aria-label="Вниз">▼</button><button data-k="s" class="big" style="right:16px;bottom:24px">Прыжок</button><button data-k="t" style="right:104px;bottom:84px;font-size:14px">Трюк</button></div>
+<section id="menu"><h1>Паркур<br>по крышам</h1><div class="foot"><div id="levels"></div>
+<ul class="keys"><li class="kb"><kbd>← →</kbd>бег</li><li class="kb"><kbd>Пробел</kbd>прыжок, ещё раз в воздухе: сальто</li><li class="kb"><kbd>↓</kbd>подкат и перекат</li><li class="kb"><kbd>↑</kbd>лезть по сетке</li><li class="kb"><kbd>X</kbd>твист ради очков</li><li class="kb"><kbd>R</kbd>к чекпойнту</li><li class="tc">Кнопки появятся на экране. Второй прыжок в воздухе даёт сальто.</li><li style="margin-left:auto"><button class="mute"></button></li></ul></div></section>
+<section id="paused" class="card"><div><h2>Пауза</h2><p>Твист ускоряет бег, но его нужно закончить до приземления, иначе человечек споткнётся.</p><button id="resume" class="main">Продолжить</button><button id="again">Начать уровень заново</button><button class="mute"></button><button id="quit">В меню</button></div></section>
+<section id="result" class="card"><div><h2 id="rname"></h2><div><div id="rtime"></div><p id="rgold"></p></div><dl><dt>Звёзды</dt><dd id="rstars"></dd><dt>Очки за трюки</dt><dd id="rscore"></dd><dt>Падения</dt><dd id="rfalls"></dd></dl><button id="next" class="main"></button><button id="retry">Пройти ещё раз</button><button id="rmenu">В меню</button></div></section>
+<script src="levels.js"></script><script src="physics.js"></script><script src="demos.js"></script><script src="draw.js"></script><script src="main.js"></script>
+</body></html>
