@@ -13,10 +13,11 @@ function newPlayer(x, feet) {
     hang: 0, cd: 0, bar: -1, trick: 0, flipT: 0, flipDir: 1, drop: 0, mover: -1, flow: 0, jumped: false, running: false, pj: 0, ps: 0, pt: 0, ran: 0, ranDir: 0 };
 }
 function newState(L) {
-  return { L, t: 0, p: newPlayer(L.start.x, L.start.y), cr: {}, got: 0, cp: -1, dead: 0, win: false, deaths: 0, ev: [] };
+  return { L, t: 0, p: newPlayer(L.start.x, L.start.y), cr: {}, got: 0, cp: -1, dead: 0, win: false, deaths: 0, ev: [],
+    fd: {}, fdCp: {}, sh: [], fire: -1, fgot: 0, fcd: 0, pf: 0, inv: 0, boss: null, bossDown: false, hit: null };
 }
 const tileAt = (S, c, r) => (c < 0 || c >= S.L.W) ? '#' : (r < 0 || r >= S.L.H) ? '' : S.L.grid[r * S.L.W + c];
-const solid = (S, c, r) => { const g = tileAt(S, c, r); return g === '#' || g === 'S'; };
+const solid = (S, c, r) => { const g = tileAt(S, c, r); return g === '#' || g === 'S' || (g === 'G' && !S.bossDown); };
 const cell = v => Math.floor(v / T);
 function boxHits(S, x, y, w, h) {
   for (let r = cell(y); r <= cell(y + h - 0.01); r++) for (let c = cell(x); c <= cell(x + w - 0.01); c++) if (solid(S, c, r)) return true;
@@ -49,7 +50,8 @@ function wallJump(S, side) {
   p.lastWall = side; S.ev.push('walljump');
 }
 
-function step(S, i) {
+// Только движение человечка; противников и фаерболы добавляет step() из foes.js.
+function moveHero(S, i) {
   const p = S.p, L = S.L; S.ev.length = 0;
   if (S.win) return;
   const tPrev = S.t; S.t += DT;
@@ -237,4 +239,3 @@ function pickups(S) {
   L.cps.forEach((c, n) => { if (n > S.cp && Math.abs(c.x - cx) < 24 && Math.abs(c.y - (p.y + p.h)) < 70) { S.cp = n; S.ev.push('checkpoint'); } });
   if (Math.abs(L.goal.x - cx) < 24 && Math.abs(L.goal.y - (p.y + p.h)) < 60) { S.win = true; S.ev.push('win'); }
 }
-if (typeof module !== 'undefined') module.exports = { step, newState, T, DT };

@@ -24,7 +24,7 @@ function skyline(pal, layer, color, s) {
       else if (k < .5) { g.fillRect(x + w * .3, y - 26, w * .4, 28); g.fillRect(x + w * .48, y - 74, 4, 50); }
       else if (k < .7) { g.fillRect(x + 14, y - 14, 4, 16); g.fillRect(x + 38, y - 14, 4, 16); g.beginPath(); g.roundRect(x + 8, y - 48, 40, 36, 6); g.fill(); g.beginPath(); g.moveTo(x + 5, y - 47); g.lineTo(x + 28, y - 64); g.lineTo(x + 51, y - 47); g.fill(); }
       g.save(); g.globalAlpha = .13; g.fillStyle = '#000'; g.fillRect(x + w * .72, y, w * .28, h); g.restore();
-      g.save(); g.globalAlpha = pal === 'night' ? .55 : .3; g.fillStyle = pal === 'night' ? '#ffd66e' : '#fff';
+      g.save(); g.globalAlpha = PAL[pal].stars ? .55 : .3; g.fillStyle = PAL[pal].stars ? '#ffd66e' : '#fff';
       for (let r = 0; r < h / 24; r++) for (let q = 0; q < w / 18 - 1.5; q++) if (rnd(n + r * 3.1 + q * 7.7) > .72) g.fillRect(x + 10 + q * 18, y + 14 + r * 24, 7, 11);
       g.restore();
     }
@@ -70,7 +70,7 @@ function drawWorld(g, S, view, time) {
     g.fillStyle = '#1d2730'; g.beginPath(); g.roundRect(a.x, a.y, m.w, 18, 4); g.fill(); g.fillStyle = '#ffd23f'; g.fillRect(a.x + 3, a.y + 1, m.w - 6, 5);
     g.fillStyle = '#ffd23f'; for (let i = 0; i < 5; i++) g.fillRect(a.x + 10 + i * (m.w - 20) / 5, a.y + 10, 10, 4);
   });
-  L.signs.forEach(s => sign(g, s));
+  L.signs.forEach(s => sign(g, s)); drawFoes(g, S, time);
   L.cps.forEach((c, n) => flag(g, c.x, c.y, n <= S.cp ? '#e5322d' : '#ffffff', 62, time, n <= S.cp));
   flag(g, L.goal.x, L.goal.y, '#e5322d', 108, time, true, true);
   L.stars.forEach((s, n) => { if (S.got & (1 << n)) return; const y = s.y + Math.sin(time * 3 + n) * 4; g.save(); g.translate(s.x, y); g.rotate(Math.sin(time * 1.6 + n) * .18); starPath(g, 17); g.fillStyle = '#1d2730'; g.fill(); starPath(g, 13); g.fillStyle = '#ffd23f'; g.fill(); g.restore(); });
@@ -119,7 +119,7 @@ function mesh(g, r) {
   g.lineWidth = 5; g.strokeStyle = '#1d2730'; g.strokeRect(x, y, w, h);
 }
 function sign(g, s) {
-  if (LEVELS.touch) s = { x: s.x, y: s.y, text: s.text.replace('пробел: прыжок', 'кнопка «Прыжок»').replace('пробел', '«Прыжок»') };
+  if (LEVELS.touch) s = { x: s.x, y: s.y, text: s.text.replace('пробел: прыжок', 'кнопка «Прыжок»').replace('пробел', '«Прыжок»').replace('C: фаербол', 'кнопка «Огонь»: фаербол') };
   g.font = '600 15px Rubik, sans-serif'; const w = g.measureText(s.text).width + 22, x = s.x, y = s.y - 128;
   g.fillStyle = '#1d2730'; g.fillRect(x + w / 2 - 2, y + 20, 4, 108); g.beginPath(); g.roundRect(x, y, w, 32, 6); g.fill(); g.fillStyle = '#fff6e4'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(s.text, x + 11, y + 17);
 }
@@ -188,7 +188,7 @@ function drawHero(g, S, dt) {
   const wx = cx + (hd[0] - 6) * face, wy = feet + hd[1] * sc, tl = H.tail; if (!tl.length || Math.hypot(tl[0][0] - wx, tl[0][1] - wy) > 120) H.tail = Array.from({ length: 6 }, (_, i) => [wx - face * i * 5, wy]);
   H.tail[0] = [wx, wy]; for (let i = 1; i < 6; i++) { const a = H.tail[i - 1], b = H.tail[i]; b[1] += 60 * dt; b[0] -= p.face * 30 * dt; b[1] += Math.sin(S.t * 14 + i) * .25; const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; b[0] = a[0] + (b[0] - a[0]) / d * 5.5; b[1] = a[1] + (b[1] - a[1]) / d * 5.5; }
   g.lineCap = g.lineJoin = 'round';
-  if (Math.abs(H.rot) < .5) { line(H.tail, 7, '#fff8ea'); line(H.tail, 4, '#ffd23f'); }
+  if (Math.abs(H.rot) < .5) { const hot = S.fire > 0; line(H.tail, hot ? 9 : 7, hot ? '#e5322d' : '#fff8ea'); line(H.tail, hot ? 5 : 4, hot ? '#ffa31f' : '#ffd23f'); if (hot) flame(g, H.tail[4][0], H.tail[4][1], 5, S.t); }
   g.save(); g.translate(cx, feet + center * (p.low ? .55 : 1)); g.scale(face, 1); g.rotate(H.rot); g.scale(sc * (1 + H.sq), sc * (1 - H.sq)); g.translate(0, -center * (p.low ? .55 : 1));
   const C = '#fff8ea'; for (const q of [L1, L2]) line(q, 12, C); for (const q of [A1, A2]) line(q, 10, C); line([hip, sh], 17, C); g.fillStyle = C; g.beginPath(); g.arc(hd[0], hd[1], 11, 0, 7); g.fill();
   const limb = (q, c, shoe) => { line(q.slice(0, 3), 7.5, c); line([q[2], q[3]], 6.5, shoe); };

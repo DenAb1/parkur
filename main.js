@@ -1,7 +1,8 @@
 // Игра: ввод, камера, очки, звук, меню.
 const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
-const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 's', KeyX: 't', KeyK: 't', ShiftLeft: 't', ShiftRight: 't' };
-const TRICKS = { flip: ['Сальто', 100], backflip: ['Заднее сальто', 150], twist: ['Твист', 200], walljump: ['Отскок', 120], wallrun: ['Бег по стене', 80], vault: ['Прыжок через ящик', 50], slide: ['Подкат', 60], roll: ['Перекат', 80], swing: ['Соскок с турника', 150], climb: ['Выход на крышу', 40] };
+const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 's', KeyX: 't', KeyK: 't', ShiftLeft: 't', ShiftRight: 't', KeyC: 'f', KeyF: 'f', KeyL: 'f' };
+const TRICKS = { flip: ['Сальто', 100], backflip: ['Заднее сальто', 150], twist: ['Твист', 200], walljump: ['Отскок', 120], wallrun: ['Бег по стене', 80], vault: ['Прыжок через ящик', 50], slide: ['Подкат', 60], roll: ['Перекат', 80], swing: ['Соскок с турника', 150], climb: ['Выход на крышу', 40],
+  stomp: ['Прыжок на врага', 150], kick: ['Удар сальто', 200], tackle: ['Подсечка', 180], burn: ['Фаербол', 100], bosshit: ['Попал!', 200], bossdown: ['Главный робот побеждён', 1500] };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let save = { best: {}, mute: false }; try { save = Object.assign(save, JSON.parse(localStorage.getItem('parkour') || '{}')); } catch (e) {}
 const store = () => { try { localStorage.setItem('parkour', JSON.stringify(save)); } catch (e) {} };
@@ -10,7 +11,7 @@ const fmt = t => { const m = Math.floor(t / 60), s = (t % 60).toFixed(1); return
 
 const game = { mode: 'menu', lvl: 0, S: null, demo: 0, tick: 0, score: 0, chain: 0, chainT: 0, last: '', cam: { x: 0, y: 0 }, parts: [], shake: 0, time: 0, flowGain: .06 };
 const keys = {}; let scale = 1, vw = 0, vh = 0, dpr = 1;
-function inputs() { const k = c => keys[c] ? 1 : 0; return { l: k('l'), r: k('r'), u: k('u'), d: k('d'), s: k('s'), t: k('t'), j: k('s') || (LEVELS.touch ? 0 : k('u')), easy: LEVELS.touch ? 1 : 0 }; }
+function inputs() { const k = c => keys[c] ? 1 : 0; return { l: k('l'), r: k('r'), u: k('u'), d: k('d'), s: k('s'), t: k('t'), f: k('f'), j: k('s') || (LEVELS.touch ? 0 : k('u')), easy: LEVELS.touch ? 1 : 0 }; }
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1); const w = innerWidth, h = innerHeight; cv.width = w * dpr; cv.height = h * dpr;
   scale = Math.max(.35, Math.min(h / 640, w / 620)); vw = w / scale; vh = h / scale; bgCache = {};
@@ -25,6 +26,9 @@ let nbuf; function noise(d, f, v = .15) { if (!nbuf) { nbuf = ac.createBuffer(1,
 const SFX = {
   jump: () => tone(240, 430, .12, 'triangle'), flip: () => { tone(330, 720, .2, 'triangle'); noise(.2, 1400, .08); }, backflip: () => tone(620, 300, .22, 'triangle'), trickstart: () => noise(.3, 1800, .1), twist: () => tone(600, 900, .12, 'triangle'),
   walljump: () => { noise(.08, 600, .25); tone(260, 520, .12, 'triangle'); }, wallrun: () => noise(.18, 900, .12), land: () => noise(.07, 260, .28), stumble: () => { noise(.2, 180, .4); tone(160, 70, .2); }, roll: () => noise(.25, 400, .2), slide: () => noise(.35, 2400, .09), vault: () => noise(.08, 500, .2), grab: () => noise(.05, 900, .25), climb: () => noise(.12, 700, .1),
+  stomp: () => { noise(.12, 500, .3); tone(200, 620, .16, 'square', .05); }, kick: () => { noise(.12, 900, .3); tone(320, 760, .16, 'square', .05); }, tackle: () => { noise(.2, 350, .35); tone(260, 90, .18, 'square', .05); }, burn: () => { noise(.3, 700, .3); tone(420, 80, .25, 'sawtooth', .05); },
+  fireball: () => { noise(.22, 1100, .22); tone(520, 180, .18, 'sawtooth', .04); }, fireup: () => [392, 523, 659, 988].forEach((f, i) => tone(f, f * 1.02, .18, 'triangle', .12, i * .07)), nofire: () => noise(.06, 300, .15), burnout: () => { noise(.4, 500, .3); tone(500, 90, .35, 'sawtooth', .06); }, clang: () => tone(1500, 1100, .14, 'square', .05), shot: () => tone(210, 110, .12, 'square', .035),
+  bosswake: () => { tone(90, 60, .6, 'sawtooth', .09); tone(140, 70, .6, 'sawtooth', .07, .3); }, dash: () => noise(.5, 220, .3), bosshit: () => { noise(.18, 260, .4); tone(180, 70, .25, 'square', .07); }, bossdown: () => { noise(.8, 160, .5); [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, f + 2, .25, 'triangle', .13, .3 + i * .1)); },
   swing: () => tone(300, 640, .2, 'triangle'), spring: () => tone(170, 760, .3, 'square', .06), crack: () => noise(.15, 1200, .2), star: () => { tone(880, 890, .1, 'triangle'); tone(1320, 1330, .2, 'triangle', .12, .08); }, checkpoint: () => { tone(520, 525, .1, 'triangle'); tone(780, 785, .18, 'triangle', .12, .09); }, die: () => tone(300, 60, .4, 'sawtooth', .07), win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f + 2, .25, 'triangle', .13, i * .11)),
 };
 function sfx(e) { if (ac && !save.mute && game.mode !== 'menu' && SFX[e]) SFX[e](); }
@@ -36,13 +40,17 @@ function onEvent(e) {
   if (e === 'land' || e === 'jump' || e === 'roll') puff(fx, fy, 5, '#fff8ea'); if (e === 'walljump') puff(fx - p.face * 12, fy - 20, 6, '#fff8ea');
   if (e === 'star') puff(fx, p.y, 14, '#ffd23f', 180); if (e === 'stumble') { puff(fx, fy, 10, '#fff8ea', 150); game.shake = .25; endChain(); }
   if (e === 'die') { puff(fx, Math.min(fy, game.cam.y + vh - 20), 16, '#e5322d', 200); game.shake = .3; endChain(); }
+  if (HITS.includes(e)) { const h = S.hit, n = e === 'bossdown' ? 50 : 14; puff(h.x, h.y, n, '#7a45d6', n > 14 ? 380 : 200); puff(h.x, h.y, n, e === 'burn' || n > 14 ? '#ff8a1f' : '#fff8ea', 160); game.shake = Math.max(game.shake, n > 14 ? .6 : .12); }
+  if (e === 'fireup' || e === 'burnout') puff(fx, p.y + 20, 20, '#ff8a1f', 200); if (e === 'burnout') { game.shake = .25; endChain(); }
   if (game.mode !== 'play') return;
+  if (e === 'fireup') say('Огонь твой!'); if (e === 'burnout') say('Огонь спас'); if (e === 'nofire') say('Сделай трюк, чтобы разжечь огонь'); if (e === 'clang') say('Щит! Бей сверху или сзади'); if (e === 'bosswake') say('Главный робот');
   if (e === 'checkpoint') say('Чекпойнт'); if (e === 'win') finish();
   const t = TRICKS[e]; if (t) {
     game.chain = game.chainT > 0 ? game.chain + 1 : 1; game.chainT = 2.2; const mul = Math.min(8, game.chain), pts = Math.round(t[1] * mul * (game.last === e ? .5 : 1)); game.last = e; game.score += pts; p.flow = Math.min(1, p.flow + game.flowGain);
     say(t[0] + (mul > 1 ? ' ×' + mul : ''), '+' + pts);
   }
 }
+const HITS = ['stomp', 'kick', 'tackle', 'burn', 'bosshit', 'bossdown'];
 function endChain() { game.chain = 0; game.chainT = 0; game.last = ''; }
 let sayT = 0; function say(a, b = '') { $('say').firstElementChild.textContent = a; $('say').lastElementChild.textContent = b; const el = $('say'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sayT = 1.3; }
 
@@ -70,7 +78,7 @@ function update(dt) {
   game.acc = (game.acc || 0) + dt; while (game.acc >= DT) {
     game.acc -= DT; let i;
     if (game.mode === 'menu') {
-      const d = DEMOS[game.demo], a = d.path.charCodeAt(Math.floor(game.tick / 8)) - 97, ks = DEMO_KEYS[a] || '', has = c => ks.includes(c) ? 1 : 0; i = { l: has('l'), r: has('r'), u: has('u'), d: has('d'), s: has('s'), t: 0, j: has('s') || has('u') }; game.tick++;
+      const d = DEMOS[game.demo], a = d.path.charCodeAt(Math.floor(game.tick / 8)) - 97, ks = DEMO_KEYS[a] || '', has = c => ks.includes(c) ? 1 : 0; i = { l: has('l'), r: has('r'), u: has('u'), d: has('d'), s: has('s'), t: 0, f: has('f'), j: has('s') || has('u') }; game.tick++;
       if (game.tick / 8 > d.path.length + 25) { load(game.demo); return; }
     } else i = inputs();
     step(S, i); for (const e of S.ev.slice()) onEvent(e); updateHero(S, DT);
@@ -84,12 +92,13 @@ function update(dt) {
 }
 function render(dt) {
   const S = game.S, q = calm ? 0 : game.shake * 22, cam = { x: game.cam.x + (Math.random() - .5) * q, y: game.cam.y + (Math.random() - .5) * q, w: vw, h: vh };
-  g.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); drawBack(g, vw, vh, scale * dpr, S.L, cam, game.time);
+  g.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); drawBack(g, vw, vh, scale * dpr, S.L, cam, game.time); if (PAL[S.L.pal].snow) drawSnow(g, vw, vh, cam, calm ? 0 : game.time);
   g.save(); g.translate(-cam.x, -cam.y); drawWorld(g, S, cam, game.time);
-  if (!S.dead) drawHero(g, S, dt);
+  if (!S.dead) { if (S.inv > 0 && Math.sin(S.t * 40) > 0) g.globalAlpha = .35; drawHero(g, S, dt); g.globalAlpha = 1; }
   for (const a of game.parts) { g.globalAlpha = a.t / a.life * .85; g.fillStyle = a.col; g.beginPath(); g.arc(a.x, a.y, a.r * (a.t / a.life), 0, 7); g.fill(); } g.globalAlpha = 1; g.restore();
   if (game.mode === 'play') {
     $('time').textContent = fmt(S.t); $('score').textContent = game.score; $('flow').style.width = S.p.flow * 100 + '%';
+    if ($('fire').dataset.n !== String(S.fire)) { $('fire').dataset.n = S.fire; $('fire').hidden = $('shoot').hidden = S.fire < 0; $('fire').innerHTML = 'Огонь ' + Array.from({ length: FIRE.max }, (_, k) => `<i class="${k < S.fire ? 'on' : ''}"></i>`).join(''); $('shoot').classList.toggle('empty', S.fire < 1); }
     const n = [0, 1, 2].filter(k => S.got & (1 << k)).length; if ($('stars').dataset.n !== String(n)) { $('stars').dataset.n = n; $('stars').innerHTML = [0, 1, 2].map(k => star(k < n)).join(''); }
   }
 }
@@ -113,7 +122,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; if (game.mode === 'play' && !game.S.win) show('pause'); });
-// Касания: левая половина нижней зоны это джойстик (диагональ зажимает две кнопки сразу), правая это прыжок и трюк.
+// Касания: левая половина нижней зоны это джойстик (диагональ зажимает две кнопки сразу), правая это прыжок, трюк и огонь.
 const touches = new Map();
 function setTouch(on) { if (!!LEVELS.touch === on) return; LEVELS.touch = on; document.body.classList.toggle('touch', on); if (!on) { touches.clear(); syncTouch(); } }
 function syncTouch() { for (const k in keys) keys[k] = 0; for (const t of touches.values()) for (const k of t.ks) keys[k] = 1; document.querySelectorAll('#pad [data-k]').forEach(b => b.classList.toggle('on', !!keys[b.dataset.k]));
@@ -131,9 +140,9 @@ function stickMove(t, e) {
   const x = e.clientX - t.cx, y = e.clientY - t.cy, d = Math.hypot(x, y), k = Math.min(1, STICK_R / (d || 1)); $('knob').style.transform = `translate(${x * k}px,${y * k}px)`;
   t.ks = d < 14 ? '' : (x > d * .38 ? 'r' : x < -d * .38 ? 'l' : '') + (y > d * .6 ? 'd' : y < -d * .6 ? 'u' : '');
 }
-function actionKey(e) { // ближайшая из двух кнопок
+function actionKey(e) { // ближайшая из видимых кнопок
   const far = k => { const r = document.querySelector(`#pad [data-k=${k}]`).getBoundingClientRect(); return Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) - r.width / 2; };
-  return far('t') < far('s') ? 't' : 's';
+  return ['s', 't', 'f'].filter(k => k !== 'f' || !$('shoot').hidden).sort((a, b) => far(a) - far(b))[0];
 }
 if (matchMedia('(pointer: coarse)').matches) setTouch(true);
 // Некоторые телефоны называют себя устройством с мышью, поэтому верим и первому касанию.
@@ -148,7 +157,7 @@ addEventListener('contextmenu', e => { if (e.target.closest('#pad')) e.preventDe
 
 function boot(d) {
   resize();
-  if (d && d.S && LEVELS[d.lvl]) { game.lvl = d.lvl; load(d.lvl); game.S = Object.assign(d.S, { L: game.S.L }); game.score = d.score || 0; $('name').textContent = LEVELS[d.lvl].name; snapCam(); show('pause'); }
+  if (d && d.S && LEVELS[d.lvl]) { game.lvl = d.lvl; load(d.lvl); game.S = Object.assign(game.S, d.S, { L: game.S.L }); game.score = d.score || 0; $('name').textContent = LEVELS[d.lvl].name; snapCam(); show('pause'); }
   else { load(0); show('menu'); }
   requestAnimationFrame(loop);
 }
