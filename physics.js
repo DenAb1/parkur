@@ -10,7 +10,7 @@ const NOKEYS = { l: 0, r: 0, u: 0, d: 0, j: 0, s: 0, t: 0 };
 function newPlayer(x, feet) {
   return { x, y: feet - PH, vx: 0, vy: 0, h: PH, face: 1, st: 'free', gr: true, coy: 0, buf: 0, flip: 1, wr: TUNE.wallRunT, lastWall: 0,
     lock: 0, lockDir: 0, low: false, slide: 0, slideCd: 0, roll: false, stun: 0, wall: 0, k: 0, dur: 1, x0: 0, y0: 0, x1: 0, y1: 0, kv: 0,
-    hang: 0, cd: 0, bar: -1, trick: 0, flipT: 0, flipDir: 1, drop: 0, mover: -1, flow: 0, jumped: false, running: false, pj: 0, ps: 0, pt: 0 };
+    hang: 0, cd: 0, bar: -1, trick: 0, flipT: 0, flipDir: 1, drop: 0, mover: -1, flow: 0, jumped: false, running: false, pj: 0, ps: 0, pt: 0, ran: 0, ranDir: 0 };
 }
 function newState(L) {
   return { L, t: 0, p: newPlayer(L.start.x, L.start.y), cr: {}, got: 0, cp: -1, dead: 0, win: false, deaths: 0, ev: [] };
@@ -98,7 +98,7 @@ function step(S, i) {
     if (sp) { p.st = 'free'; p.vx = dir * TUNE.run; p.vy = -700; p.cd = 0.3; p.buf = 0; refresh(p); p.jumped = false; S.ev.push('jump'); }
     else if (!boxHits(S, p.x, ny, PW, p.h)) {
       p.y = ny;
-      if (tileAt(S, cell(p.x + PW / 2), cell(p.y + p.h / 2)) !== 'H') { p.st = 'free'; p.cd = 0.25; refresh(p); if (p.vy < 0) p.vy = -560; }
+      if (tileAt(S, cell(p.x + PW / 2), cell(p.y + p.h / 2)) !== 'H') { p.st = 'free'; p.cd = 0.25; if (i.easy) p.jumped = false; refresh(p); if (p.vy < 0) p.vy = -560; }
     } else if (p.vy > 0) { p.st = 'free'; p.cd = 0.25; }
     return pickups(S);
   }
@@ -110,10 +110,12 @@ function step(S, i) {
     p.y += b.y - a.y;
   }
 
-  // подкат и присед
+  // подкат и присед; на телефоне (i.easy) разбег помним четверть секунды: палец не успевает мгновенно перейти с «вправо» на «вниз»
+  if (p.gr && !p.low && Math.abs(p.vx) > 170) { p.ran = i.easy ? 0.25 : DT / 2; p.ranDir = Math.sign(p.vx); } else if (p.ran > 0) p.ran -= DT;
+  if (i.easy && (!p.gr || dir === -p.ranDir)) p.ran = 0;
   if (p.gr && i.d && !p.low && p.stun <= 0) {
     setLow(S, true);
-    if (Math.abs(p.vx) > 170 && p.slideCd <= 0) { p.slide = 0.6; p.slideCd = 0.9; p.roll = false; p.vx = Math.sign(p.vx) * Math.max(Math.abs(p.vx), 420); S.ev.push('slide'); }
+    if (p.ran > 0 && p.slideCd <= 0) { p.slide = 0.6; p.slideCd = 0.9; p.roll = false; p.ran = 0; p.vx = p.ranDir * Math.max(Math.abs(p.vx), 420); S.ev.push('slide'); }
   }
   if (p.slide > 0) p.slide -= DT;
   if (p.low && ((!i.d && !(p.slide > 0.35)) || !p.gr)) { if (setLow(S, false)) { p.slide = 0; p.roll = false; } }
