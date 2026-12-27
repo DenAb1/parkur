@@ -2,7 +2,7 @@
 // Виды: bot робот · hog ёж (сверху нельзя) · shield робот со щитом (спереди не пробить) · gun турель · drone дрон · boss
 const FOE = { bot: [30, 40], hog: [36, 28], shield: [32, 46], gun: [34, 54], drone: [40, 26], boss: [84, 88] };
 const FIRE = { max: 5, start: 3, speed: 640, life: 0.95, cd: 0.26, near: 540 };
-const BOSS_HP = 6, RECHARGE = ['flip', 'backflip', 'twist', 'walljump', 'swing'];
+const BOSS_HP = 6, RECHARGE = ['flip', 'backflip', 'twist', 'walljump', 'swing', 'zip', 'glass'];
 
 // Где противник в момент t. Путь зависит только от времени, поэтому его можно выучить.
 function foeAt(f, t) {
@@ -63,7 +63,7 @@ function step(S, i) {
   S.pf = i.f;
 
   const boxes = L.foes.map((f, n) => {
-    if (!alive(S, n)) { if (f.regen && S.t - S.fd[n] > 3.5) delete S.fd[n]; else return null; }
+    if (!alive(S, n)) { if (f.regen && S.t - S.fd[n] > 3.5 && !hitsBox(foeAt(f, S.t), p.x - 12, p.y - 12, PW + 24, p.h + 24)) delete S.fd[n]; else return null; } // не возвращаемся прямо в человечка
     if (f.k === 'boss') return S.boss && stepBoss(S, f, n);
     const b = foeAt(f, S.t);
     if (f.k === 'gun' && Math.floor((S.t + f.ph) / f.per) > Math.floor((S.t - DT + f.ph) / f.per) && Math.abs(cx - f.x) < 720 && (cx - f.x) * f.face > -40) {
@@ -81,6 +81,7 @@ function step(S, i) {
       if (ty !== null) { const want = Math.max(-300, Math.min(300, ty / Math.max(0.05, best / FIRE.speed))); q.vy += (want - q.vy) * Math.min(1, 12 * DT); }
     }
     q.x += q.vx * DT; q.y += q.vy * DT;
+    if (q.mine) smash(S, q.x, q.y, 1, 1);
     if (solid(S, cell(q.x), cell(q.y))) q.t = 0;
     else if (q.mine) {
       boxes.forEach((b, n) => {
@@ -91,6 +92,8 @@ function step(S, i) {
     } else if (!S.dead && hitsBox({ x: p.x + 3, y: p.y + 2, w: PW - 6, h: p.h - 4 }, q.x - 6, q.y - 6, 12, 12)) { q.t = 0; hurt(S); }
   }
   S.sh = S.sh.filter(q => q.t > 0);
+
+  touchLasers(S);
 
   // столкновения: сверху, сальто и подкатом побеждаем мы, иначе достаётся нам
   boxes.forEach((b, n) => {
@@ -105,4 +108,3 @@ function step(S, i) {
     if (p.st !== 'mantle' && p.st !== 'vault' && hitsBox(b, p.x + 5, p.y + 5, PW - 10, p.h - 8)) hurt(S);
   });
 }
-if (typeof module !== 'undefined') module.exports = { step };
