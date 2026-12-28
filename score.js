@@ -18,5 +18,5 @@ function readSave(text) {
   let d = null; try { d = JSON.parse(text); } catch (e) {}
   const best = {}, old = d && typeof d.best === 'object' && d.best || {};
   for (const k in old) if (old[k] && Number.isFinite(old[k].t)) best[k] = { t: old[k].t, stars: +old[k].stars || 0, score: +old[k].score || 0 };
-  return { best, mute: !!(d && d.mute) };
+  return { best, mute: !!(d && d.mute), window: !!(d && d.window) }; // window: игрок сам отказался от полного экрана
 }

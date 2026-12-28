@@ -118,7 +118,7 @@ function leave() { for (const k in keys) keys[k] = 0; if (game.mode === 'play' &
 addEventListener('blur', leave); document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 // Касания: левая половина нижней зоны это джойстик (диагональ зажимает две кнопки сразу), правая это прыжок, трюк и огонь.
 const touches = new Map();
-function setTouch(on) { if (!!DEVICE.touch === on) return; DEVICE.touch = on; document.body.classList.toggle('touch', on); if (!on) { touches.clear(); syncTouch(); } }
+function setTouch(on) { if (!!DEVICE.touch === on) return; DEVICE.touch = on; document.body.classList.toggle('touch', on); if (typeof screenUi === 'function') screenUi(); if (!on) { touches.clear(); syncTouch(); } }
 function syncTouch() { for (const k in keys) keys[k] = 0; for (const t of touches.values()) for (const k of t.ks) keys[k] = 1; document.querySelectorAll('#pad [data-k]').forEach(b => b.classList.toggle('on', !!keys[b.dataset.k]));
   const held = [...touches.values()].some(t => t.stick); $('stick').classList.toggle('on', held); if (!held) $('stick').style.transform = $('knob').style.transform = ''; }
 // Коснулись мимо джойстика: он переезжает под палец, а после отпускания возвращается на место.
