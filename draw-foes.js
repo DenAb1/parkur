@@ -56,13 +56,13 @@ function drawFoes(g, S, t) {
   L.fires.forEach((q, n) => { if (S.fgot & (1 << n)) return; const y = q.y + Math.sin(t * 3) * 4; g.globalAlpha = .3; g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(q.x, y, 30 + Math.sin(t * 5) * 3, 0, 7); g.fill(); g.globalAlpha = 1; flame(g, q.x, y + 8, 15, t); });
   L.foes.forEach((f, n) => {
     if (S.fd[n] !== undefined) { const a = S.t - S.fd[n]; if (f.regen && a > 2.7) { g.globalAlpha = .35; drawFoe(g, f, foeAt(f, S.t), S.t, S); g.globalAlpha = 1; } return; }
-    if (f.k !== 'boss') drawFoe(g, f, foeAt(f, S.t), S.t, S); else if (S.boss) {
+    if (BIG[f.k]) { if (S.boss) drawBig(g, S, f, S.t); } else if (f.k !== 'boss') drawFoe(g, f, foeAt(f, S.t), S.t, S); else if (S.boss) {
       const B = S.boss, y = f.y - 126; drawFoe(g, f, { x: B.x - 42, y: f.y - 88, w: 84, h: 88, face: B.face }, S.t, S);
       if (B.st !== 'wait') { g.fillStyle = INK; g.beginPath(); g.roundRect(B.x - 55, y, 110, 14, 5); g.fill(); for (let i = 0; i < BOSS_HP; i++) { g.fillStyle = i < B.hp ? '#ff4a3d' : '#ffffff30'; g.fillRect(B.x - 51 + i * 17.2, y + 4, 15, 6); } }
     }
   });
   for (const q of S.sh) if (q.mine) {
     const a = Math.atan2(q.vy, q.vx); g.save(); g.translate(q.x, q.y); g.rotate(a - Math.PI / 2); g.globalAlpha = .3; g.fillStyle = '#ffb03a'; g.beginPath(); g.arc(0, 0, 19, 0, 7); g.fill(); g.globalAlpha = 1; flame(g, 0, 0, 10, S.t, q.x); g.restore();
-  } else { g.fillStyle = INK; g.beginPath(); g.arc(q.x, q.y, 9, 0, 7); g.fill(); g.fillStyle = '#ff4a3d'; g.beginPath(); g.arc(q.x, q.y, 6, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(q.x - 2, q.y - 2, 2, 0, 7); g.fill(); }
+  } else if (!drawShot(g, q, S.t)) { g.fillStyle = INK; g.beginPath(); g.arc(q.x, q.y, 9, 0, 7); g.fill(); g.fillStyle = '#ff4a3d'; g.beginPath(); g.arc(q.x, q.y, 6, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(q.x - 2, q.y - 2, 2, 0, 7); g.fill(); }
 }
 function drawSnow(g, vw, vh, cam, t) { g.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { const s = 1.5 + rnd(i) * 2.5, x = ((rnd(i + .3) * 2000 + Math.sin(t + i) * 20 - cam.x * (.3 + s * .12)) % vw + vw) % vw, y = ((rnd(i + .6) * 2000 + t * (30 + s * 22) - cam.y * .5) % vh + vh) % vh; g.globalAlpha = .75; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); } g.globalAlpha = 1; }

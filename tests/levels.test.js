@@ -5,7 +5,7 @@ const { T, LEVELS, DEMOS } = G;
 
 test('у каждого уровня есть запись, цвета и своё имя', () => {
   assert.equal(DEMOS.length, LEVELS.length); assert.equal(new Set(LEVELS.map(l => l.name)).size, LEVELS.length);
-  const pals = ['draw.js', 'draw-foes.js', 'draw-gadgets.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
+  const pals = ['draw.js', 'draw-foes.js', 'draw-gadgets.js', 'draw-bosses.js'].map(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');
   for (const l of LEVELS) assert.match(pals, new RegExp(`^  ${l.pal}: \\{ sky`, 'm'), l.name);
 });
 LEVELS.forEach((def, n) => test(`${n + 1}. ${def.name}`, () => {
@@ -16,7 +16,7 @@ LEVELS.forEach((def, n) => test(`${n + 1}. ${def.name}`, () => {
   L.cps.forEach((c, k) => { stands(c.x, c.y, `чекпойнт ${k + 1}`); for (let y = 10; y < G.FLAG_UP; y += T) assert.ok(!at(c.x, c.y - y), `над чекпойнтом ${k + 1} потолок: его можно взять с этажа выше`); });
   L.stars.forEach((s, k) => assert.ok(!at(s.x, s.y), `звезда ${k + 1} в стене`)); L.fires.forEach(s => assert.ok(!at(s.x, s.y), 'огонь в стене'));
   L.foes.forEach((f, k) => {
-    if (f.k === 'drone' || f.k === 'boss') return;
+    if (f.k === 'drone' || G.isBoss(f)) return;
     for (let x = f.x; x <= f.x2; x += 10) assert.ok(at(x, f.y + 1) && !G.boxHits(S, x - 10, f.y - G.FOE[f.k][1], 20, G.FOE[f.k][1]), `противник ${k + 1} (${f.k}) висит или в стене`);
   });
   L.bars.forEach((b, k) => { for (const dx of [-40, 0, 40]) assert.ok(!G.boxHits(S, b.x + dx - G.PW / 2, b.y - 18, G.PW, G.PH), `турник ${k + 1} цепляет стену`); });

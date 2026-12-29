@@ -1,0 +1,86 @@
+// Боссы в броне: сами по себе неуязвимы, урон наносит только красная кнопка на арене. Работает поверх foes.js, про экран не знает.
+// hammer «Молот»: ездит по рельсу под потолком, падает на человечка и пускает волны по полу.
+// queen «Королева дронов»: сбрасывает бомбы, светит лучом на высоте человечка и стреляет веером.
+const BIG = { hammer: { w: 100, h: 96, hp: 3, name: 'Молот' }, queen: { w: 108, h: 64, hp: 4, name: 'Королева дронов' } };
+const BUTTON = { first: 4, next: 5.5, reach: 26 }; // через сколько секунд кнопка загорается: в первый раз и после удара
+const isBoss = f => f.k === 'boss' || !!BIG[f.k];
+const newBig = f => ({ x: (f.x1 + f.x2) / 2, y: f.top + (f.k === 'hammer' ? 130 : 50), hp: BIG[f.k].hp, st: 'wait', k: 0, face: -1, inv: 0, n: 0, v: 0, btn: 0, ch: BUTTON.first, side: 1, beam: 0 });
+const toward = (a, b, d) => Math.abs(b - a) <= d ? b : a + Math.sign(b - a) * d;
+const bigBox = (f, B) => ({ x: B.x - BIG[f.k].w / 2, y: B.y - (f.k === 'hammer' ? BIG.hammer.h : BIG.queen.h / 2), w: BIG[f.k].w, h: BIG[f.k].h, face: B.face });
+
+function stepBig(S, f) {
+  const B = S.boss, p = S.p, cx = p.x + PW / 2, feet = p.y + p.h, go = st => { B.st = st; B.k = 0; };
+  B.k += DT; if (B.inv > 0) B.inv -= DT;
+  if (B.st === 'wait') { if (cx > f.x1 + 10 && cx < f.x2) { go('come'); S.ev.push('bosswake'); } return bigBox(f, B); }
+  if (B.st === 'hurt') { if (B.k > 1.5) go('come'); }
+  else (f.k === 'hammer' ? hammerMove : queenMove)(S, f, B, cx, feet, BIG[f.k].hp - B.hp, go);
+  // кнопка: сначала заряжается, потом ждёт, пока на неё встанут
+  const [bx, by] = f.btns[B.btn];
+  if (B.ch > 0) { B.ch -= DT; if (B.ch <= 0) S.ev.push('btnready'); }
+  else if (!S.dead && p.gr && Math.abs(cx - bx) < BUTTON.reach && Math.abs(feet - by) < 2) {
+    B.btn = (B.btn + 1) % f.btns.length; B.ch = BUTTON.next; go('hurt'); S.sh = S.sh.filter(q => q.mine); S.ev.push('press'); hitBoss(S, 1);
+  }
+  return bigBox(f, B);
+}
+
+// ---------- Молот ----------
+function groundUnder(S, x, y, half, floor) { // первая твёрдая клетка под головой молота
+  for (let r = cell(y + 1); r * T < floor; r++) for (let c = cell(x - half); c <= cell(x + half - .01); c++) if (solid(S, c, r)) return r * T;
+  return floor;
+}
+function hammerMove(S, f, B, cx, feet, rage, go) {
+  const rest = f.top + 130, half = BIG.hammer.w / 2;
+  if (B.st === 'come' || B.st === 'up') { B.y = toward(B.y, rest, 420 * DT); if (B.y === rest) go('track'); }
+  else if (B.st === 'track') {
+    B.x = toward(B.x, Math.max(f.x1 + half + 4, Math.min(f.x2 - half - 4, cx)), (220 + rage * 30) * DT);
+    if (B.k > (rage && B.n % 2 ? .7 : 1.5 - rage * .2)) go('aim'); // разозлился: каждый второй удар почти сразу
+  } else if (B.st === 'aim') { if (B.k > .6 - rage * .05) { B.v = 300; go('slam'); } }
+  else if (B.st === 'slam') {
+    B.v = Math.min(1500, B.v + 5000 * DT); const g = groundUnder(S, B.x, B.y, half, f.y); B.y += B.v * DT;
+    if (B.y >= g) {
+      B.y = g; B.n++; go('stuck'); S.ev.push('slam');
+      for (const d of [-1, 1]) S.sh.push({ x: B.x + d * (half + 6), y: g - 12, vx: d * 290, vy: 0, t: 2.4, wave: 1 });
+      for (let i = 0; i < rage; i++) S.sh.push({ x: Math.max(f.x1 + 20, Math.min(f.x2 - 20, cx + (B.n % 2 ? 1 : -1) * (90 + i * 190) * (i % 2 ? -1 : 1))), y: f.top + 20, vx: 0, vy: 90, t: 5, g: 160, spark: 1 });
+    }
+  } else if (B.st === 'stuck' && B.k > .8) go('up');
+}
+
+// ---------- Королева дронов ----------
+function queenMove(S, f, B, cx, feet, rage, go) {
+  const hover = f.top + 50, mid = (f.x1 + f.x2) / 2, left = f.x1 + 62, right = f.x2 - 62, fly = (x, y, v) => { B.x = toward(B.x, x, v * DT); B.y = toward(B.y, y, v * DT); return B.x === x && B.y === y; };
+  B.face = cx > B.x ? 1 : -1;
+  if (B.st === 'come') { if (fly(B.x, hover, 260) && B.k > .5) { B.side = B.x < mid ? -1 : 1; go(['line', 'hunt', 'aim', 'hunt'][B.n++ % 4]); if (B.st === 'hunt') B.side = cx < mid ? 1 : -1; } }
+  else if (B.st === 'line') { if (fly(B.side < 0 ? left : right, hover, 420)) { B.v = 0; go('bombs'); } }
+  else if (B.st === 'bombs') { // летит через арену и роняет бомбу каждые три клетки
+    const done = fly(B.side < 0 ? right : left, hover, 300 + rage * 25); B.v += (300 + rage * 25) * DT;
+    if (B.v > 120) { B.v -= 120; S.sh.push({ x: B.x, y: B.y + 40, vx: 0, vy: 0, t: 4, g: 900, bomb: 1 }); S.ev.push('drop'); }
+    if (done) go('come');
+  } else if (B.st === 'hunt') { // встаёт напротив и ловит высоту человечка
+    fly(B.side < 0 ? left : right, Math.max(hover, Math.min(f.y - 40, feet - 40)), 420); if (B.k > 1.5 - rage * .1 && B.x === (B.side < 0 ? left : right)) go('lock');
+  } else if (B.st === 'lock') { B.face = -B.side; B.beam = beamEnd(S, f, B); if (B.k > .75 - rage * .05) { go('beam'); S.ev.push('beam'); } }
+  else if (B.st === 'beam') {
+    B.face = -B.side; const a = Math.min(B.x, B.beam), b = Math.max(B.x, B.beam), p = S.p;
+    if (p.x + PW - 4 > a && p.x + 4 < b && p.y + 4 < B.y + 7 && p.y + p.h - 2 > B.y - 7) hurt(S);
+    if (B.k > .4) go('come');
+  } else if (B.st === 'aim' && B.k > .55) {
+    const n = rage > 1 ? 2 : 1, a = Math.atan2(feet - 30 - B.y, cx - B.x);
+    for (let i = -n; i <= n; i++) S.sh.push({ x: B.x + Math.cos(a) * 30, y: B.y + Math.sin(a) * 30, vx: Math.cos(a + i * .3) * 270, vy: Math.sin(a + i * .3) * 270, t: 3.5 });
+    S.ev.push('shot'); go('come');
+  }
+}
+function beamEnd(S, f, B) { // луч упирается в первую стену
+  let x = B.x; const d = -B.side; while (x > f.x1 && x < f.x2 && !solid(S, cell(x), cell(B.y))) x += d * 10;
+  return Math.max(f.x1, Math.min(f.x2, x));
+}
+
+// ---------- бомбы, искры и волны: возвращает false, если снаряд кончился ----------
+function stepShot(S, q) {
+  if (q.g) q.vy += q.g * DT;
+  if (q.wave) return solid(S, cell(q.x), cell(q.y + 16)); // волна бежит, пока под ней есть пол
+  if (q.bomb && solid(S, cell(q.x), cell(q.y + 11))) { // взрыв задевает тех, кто рядом
+    const p = S.p; S.hit = { x: q.x, y: q.y, k: 'bomb' }; S.ev.push('boom');
+    if (Math.abs(p.x + PW / 2 - q.x) < 38 && Math.abs(p.y + p.h - q.y - 11) < 34) hurt(S);
+    return false;
+  }
+  return true;
+}
