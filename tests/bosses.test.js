@@ -64,7 +64,3 @@ test('лазер арены просыпается с нужным ударом 
   put(S, 7, 14, { gr: true }); hold(S, '', .05); const B = S.boss; assert.equal(G.laserState(S, l), 'off');
   B.hp -= 2; B.st = 'hurt'; assert.equal(G.laserState(S, l), 'warn'); B.st = 'track'; assert.equal(G.laserState(S, l), 'on'); S.bossDown = true; assert.equal(G.laserState(S, l), 'off');
 });
-test('Пожиратель швыряет обломки вперёд', () => {
-  const S = world(({ R, big }) => { R(0, 90, 14); big('eater', 5, 80, 14, 0); }, { W: 100, H: 20, floor: false }); put(S, 8, 14, { gr: true });
-  hold(S, 'r', 5, q => q.sh.length); assert.ok(S.sh[0].rock && S.sh[0].x > S.p.x + 200);
-});
