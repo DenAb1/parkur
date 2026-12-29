@@ -9,7 +9,7 @@ test('цепочка умножает очки, повтор стоит поло
 });
 test('обычные события очков не дают', () => assert.equal(G.addTrick(G.newRun(), { flow: 0 }, 'land'), null));
 test('сохранение: старое читается, испорченное не ломает игру', () => {
-  assert.deepEqual(G.readSave('{"best":{"0":{"t":12.5,"stars":2,"score":300}},"mute":true}'), { best: { 0: { t: 12.5, stars: 2, score: 300 } }, mute: true, window: false });
-  for (const bad of [null, '', '{', 'null', '5', '{"best":null}', '{"best":{"0":null,"1":{"t":"x"}}}']) assert.deepEqual(G.readSave(bad), { best: {}, mute: false, window: false }, String(bad));
+  assert.deepEqual(G.readSave('{"best":{"0":{"t":12.5,"stars":2,"score":300}},"mute":true}'), { best: { 0: { t: 12.5, stars: 2, score: 300 } }, mute: true, noMusic: false, window: false });
+  for (const bad of [null, '', '{', 'null', '5', '{"best":null}', '{"best":{"0":null,"1":{"t":"x"}}}']) assert.deepEqual(G.readSave(bad), { best: {}, mute: false, noMusic: false, window: false }, String(bad));
   assert.equal(G.readSave('{"best":{},"window":true}').window, true); // отказ от полного экрана запоминается
 });
