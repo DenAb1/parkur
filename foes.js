@@ -13,7 +13,7 @@ function foeAt(f, t) {
   return { x: x - w / 2, y: f.y - h, w, h, face };
 }
 const alive = (S, n) => S.fd[n] === undefined;
-const newBoss = L => { const f = L.foes.find(q => q.k === 'boss'); return f ? { x: f.x, hp: BOSS_HP, st: 'wait', k: 0, face: -1, inv: 0, n: 0 } : null; };
+const newBoss = L => { const f = L.foes.find(isBoss); return f ? BIG[f.k] ? newBig(f) : { x: f.x, hp: BOSS_HP, st: 'wait', k: 0, face: -1, inv: 0, n: 0 } : null; };
 const hitsBox = (a, x, y, w, h) => a.x < x + w && a.x + a.w > x && a.y < y + h && a.y + a.h > y;
 
 function hurt(S) { // пока горит огонь, он спасает от удара и гаснет
@@ -23,7 +23,7 @@ function hurt(S) { // пока горит огонь, он спасает от �
 function defeat(S, n, b, how) { S.fd[n] = S.t; S.hit = { x: b.x + b.w / 2, y: b.y + b.h / 2, k: S.L.foes[n].k }; S.ev.push(how); }
 function hitBoss(S, dmg) {
   const B = S.boss; if (B.inv > 0 || B.hp <= 0) return; B.hp -= dmg; B.inv = 0.7;
-  const n = S.L.foes.findIndex(q => q.k === 'boss'), f = S.L.foes[n]; S.hit = { x: B.x, y: f.y - 44, k: 'boss' };
+  const n = S.L.foes.findIndex(isBoss), f = S.L.foes[n]; S.hit = { x: B.x, y: BIG[f.k] ? B.y : f.y - 44, k: 'boss' };
   if (B.hp > 0) return S.ev.push('bosshit');
   B.hp = 0; S.fd[n] = S.fdCp[n] = S.t; S.bossDown = true; S.sh = S.sh.filter(q => q.mine); S.ev.push('bossdown');
 }
@@ -64,7 +64,7 @@ function step(S, i) {
 
   const boxes = L.foes.map((f, n) => {
     if (!alive(S, n)) { if (f.regen && S.t - S.fd[n] > 3.5 && !hitsBox(foeAt(f, S.t), p.x - 12, p.y - 12, PW + 24, p.h + 24)) delete S.fd[n]; else return null; } // не возвращаемся прямо в человечка
-    if (f.k === 'boss') return S.boss && stepBoss(S, f, n);
+    if (isBoss(f)) return S.boss && (BIG[f.k] ? stepBig(S, f) : stepBoss(S, f, n));
     const b = foeAt(f, S.t);
     if (f.k === 'gun' && Math.floor((S.t + f.ph) / f.per) > Math.floor((S.t - DT + f.ph) / f.per) && Math.abs(cx - f.x) < 720 && (cx - f.x) * f.face > -40) {
       S.sh.push({ x: f.x + f.face * 24, y: f.y - 40, vx: f.face * 270, vy: 0, t: 1.15 }); S.ev.push('shot');
@@ -74,7 +74,7 @@ function step(S, i) {
 
   // снаряды; фаербол чуть доворачивает к ближайшей цели впереди, чтобы попадать и с телефона
   for (const q of S.sh) {
-    q.t -= DT;
+    q.t -= DT; if (!q.mine && !stepShot(S, q)) { q.t = 0; continue; }
     if (q.mine) {
       const dir = Math.sign(q.vx); let best = FIRE.near, ty = null;
       boxes.forEach(b => { if (!b) return; const dx = (b.x + b.w / 2 - q.x) * dir, dy = b.y + b.h / 2 - q.y; if (dx > 0 && dx < best && Math.abs(dy) < 170) { best = dx; ty = dy; } });
@@ -86,10 +86,10 @@ function step(S, i) {
     else if (q.mine) {
       boxes.forEach((b, n) => {
         if (!b || q.t <= 0 || !alive(S, n) || !hitsBox(b, q.x - 9, q.y - 9, 18, 18)) return; q.t = 0; const k = L.foes[n].k;
-        if (k === 'boss') hitBoss(S, 1); else if (k === 'shield' && Math.sign(q.vx) !== b.face) S.ev.push('clang'); else defeat(S, n, b, 'burn');
+        if (k === 'boss') hitBoss(S, 1); else if (BIG[k]) S.ev.push('armor'); else if (k === 'shield' && Math.sign(q.vx) !== b.face) S.ev.push('clang'); else defeat(S, n, b, 'burn');
       });
-      for (const e of S.sh) if (!e.mine && e.t > 0 && Math.hypot(e.x - q.x, e.y - q.y) < 20) e.t = 0;
-    } else if (!S.dead && hitsBox({ x: p.x + 3, y: p.y + 2, w: PW - 6, h: p.h - 4 }, q.x - 6, q.y - 6, 12, 12)) { q.t = 0; hurt(S); }
+      for (const e of S.sh) if (!e.mine && !e.wave && e.t > 0 && Math.hypot(e.x - q.x, e.y - q.y) < 20) e.t = 0;
+    } else if (!S.dead && hitsBox({ x: p.x + 3, y: p.y + 2, w: PW - 6, h: p.h - 4 }, q.x - 6, q.y - (q.wave ? 10 : 6), 12, q.wave ? 20 : 12)) { q.t = 0; hurt(S); }
   }
   S.sh = S.sh.filter(q => q.t > 0);
 
@@ -102,6 +102,7 @@ function step(S, i) {
     const top = air && p.vy > 0 && feet <= b.y + 16, spin = air && p.flipT > 0.05, slide = p.low && p.slide > 0;
     const bounce = () => { p.vy = i.j ? -760 : -600; p.jumped = false; p.trick = 0; refresh(p); };
     if (k === 'boss') { if (top) { bounce(); p.vx = (cx > b.x + 42 ? 1 : -1) * 320; hitBoss(S, 2); return; } }
+    else if (BIG[k]) { if (S.boss.st === 'hurt') return; if (top) { bounce(); S.ev.push('armor'); return; } } // броня пружинит, но не ломается
     else if (top && k !== 'hog') { bounce(); return defeat(S, n, b, 'stomp'); }
     else if (spin && k !== 'hog') { p.vy = Math.min(p.vy, -420); refresh(p); return defeat(S, n, b, 'kick'); }
     else if (slide && (k !== 'shield' || Math.sign(p.vx) === b.face)) return defeat(S, n, b, 'tackle');
