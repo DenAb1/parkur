@@ -87,13 +87,12 @@ function beamEnd(S, f, B) { // луч упирается в первую сте�
 }
 
 // ---------- Пожиратель ----------
-const EATER = { lead: 460, near: 225, far: 420, gap: 260, rock: 1.9 };
+const EATER = { lead: 480, near: 200, far: 400, gap: 280 };
 function eaterMove(S, f, B, cx, go) {
   if (B.st === 'come') go('chase');
   if (B.st === 'chase') { // отстал: догоняет быстро, рядом едет чуть медленнее бега
     B.x += (cx - B.x > EATER.gap ? EATER.far : EATER.near) * DT;
     if (!S.dead && S.p.x < B.x) kill(S);
-    B.v += DT; if (B.v > EATER.rock && !S.dead && cx < f.x2 - 300) { B.v = 0; S.sh.push({ x: cx + 330, y: S.p.y - 330, vx: -40, vy: 0, t: 4, g: 620, bomb: 1, rock: 1 }); S.ev.push('drop'); } // швыряет обломки вперёд
     if (B.x >= f.x2) { B.x = f.x2; B.v = 0; go('fall'); S.ev.push('dash'); }
   } else if (B.st === 'fall') { B.x += 60 * DT; if (!S.dead && S.p.x < B.x) kill(S); B.v += 900 * DT; if (B.k > .3) B.y += B.v * DT; if (B.k > 1.3) hitBoss(S, 1); }
 }
