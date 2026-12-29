@@ -32,6 +32,10 @@ const SFX = {
 };
 function sfx(e) { if (ac && !save.mute && game.mode !== 'menu' && SFX[e]) SFX[e](); }
 
+// С выключенным звуком, на паузе и после финиша музыка молчит; когда босс проснулся, вступает его тема.
+const fighting = S => !!S.boss && S.boss.st !== 'wait' && S.boss.hp > 0;
+const wantMusic = () => game.mode === 'play' && !game.S.win && !save.mute && !save.noMusic ? trackFor(game.lvl, fighting(game.S)) : null;
+
 // ---------- события ----------
 function puff(x, y, n, col, v = 90) { for (let i = 0; i < n; i++) game.parts.push({ x, y, vx: (Math.random() - .5) * v * 2, vy: -Math.random() * v, r: 3 + Math.random() * 4, t: .45, life: .45, col }); }
 function onEvent(e) {
@@ -55,7 +59,7 @@ let sayT = 0; function say(a, b = '') { $('say').firstElementChild.textContent =
 // ---------- ход игры ----------
 function show(m) { game.mode = m; document.body.dataset.mode = m; touches.clear(); syncTouch(); if (m === 'menu') menu(); const f = { menu: 'l' + game.lvl, pause: 'resume', result: 'next' }[m]; if (f && $(f)) $(f).focus({ preventScroll: true }); else cv.focus(); }
 function load(i) { game.S = newState(makeLevel(LEVELS[i])); game.tick = 0; game.parts = []; HERO.tail = []; snapCam(); }
-function start(i) { audio(); game.lvl = i; game.run = newRun(); load(i); $('name').textContent = LEVELS[i].name; show('play'); }
+function start(i) { audio(); musicRestart(); game.lvl = i; game.run = newRun(); load(i); $('name').textContent = LEVELS[i].name; show('play'); }
 function toCheckpoint() { if (!game.S.win && !game.S.dead) { kill(game.S); onEvent('die'); } }
 function toMenu() { game.demo = game.lvl; load(game.demo); show('menu'); }
 function finish() {
@@ -98,7 +102,7 @@ function draw(dt) {
   }
 }
 const star = on => `<svg viewBox="-10 -10 20 20" class="${on ? 'on' : ''}"><path d="M0-9 2.6-3.4 8.6-2.8 4.2 1.4 5.3 7.3 0 4.3-5.3 7.3-4.2 1.4-8.6-2.8-2.6-3.4Z"/></svg>`;
-let prev = 0; function loop(now) { const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now; if (game.mode !== 'pause' && !(calm && game.mode === 'menu')) update(dt); render(dt); requestAnimationFrame(loop); }
+let prev = 0; function loop(now) { const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now; if (game.mode !== 'pause' && !(calm && game.mode === 'menu')) update(dt); musicTick(ac, wantMusic()); render(dt); requestAnimationFrame(loop); }
 
 // ---------- меню и управление ----------
 function menu() {
@@ -107,8 +111,10 @@ function menu() {
 $('levels').addEventListener('click', e => { const b = e.target.closest('button'); if (b) start(+b.dataset.i); });
 $('resume').onclick = () => { audio(); show('play'); }; $('again').onclick = $('retry').onclick = () => start(game.lvl); $('back').onclick = () => { show('play'); toCheckpoint(); }; $('quit').onclick = $('rmenu').onclick = toMenu;
 $('next').onclick = () => game.lvl + 1 < LEVELS.length ? start(game.lvl + 1) : toMenu(); $('pause').onclick = () => { if (game.mode === 'play' && !game.S.win) show('pause'); };
-function muteUi() { document.querySelectorAll('.mute').forEach(b => { b.textContent = save.mute ? 'Звук выключен' : 'Звук включён'; b.setAttribute('aria-pressed', !save.mute); }); }
-document.querySelectorAll('.mute').forEach(b => b.onclick = () => { audio(); save.mute = !save.mute; store(); muteUi(); }); muteUi();
+function muteUi() { document.querySelectorAll('.mute').forEach(b => { b.textContent = save.mute ? 'Звук выключен' : 'Звук включён'; b.setAttribute('aria-pressed', !save.mute); });
+  document.querySelectorAll('.music').forEach(b => { b.hidden = save.mute; b.textContent = save.noMusic ? 'Музыка выключена' : 'Музыка включена'; b.setAttribute('aria-pressed', !save.noMusic); }); }
+document.querySelectorAll('.mute').forEach(b => b.onclick = () => { audio(); save.mute = !save.mute; store(); muteUi(); });
+document.querySelectorAll('.music').forEach(b => b.onclick = () => { audio(); save.noMusic = !save.noMusic; store(); muteUi(); }); muteUi();
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (game.mode === 'play' && !game.S.win) show('pause'); else if (game.mode === 'pause') show('play'); return; }
