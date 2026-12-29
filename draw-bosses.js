@@ -97,6 +97,7 @@ function drawShot(g, q, t) {
   if (q.ball) { if (q.back) { g.globalAlpha = .35; g.fillStyle = '#7dffb0'; g.beginPath(); g.arc(q.x, q.y, 28, 0, 7); g.fill(); g.globalAlpha = 1; } drawBall(g, q.x, q.y, 16, t); return true; }
   if (q.wave) { const s = Math.sign(q.vx), y = q.y + 12; [['#ff8a1f', 1], ['#ffe14d', .62]].forEach(([c, k]) => { g.fillStyle = c; g.strokeStyle = INK; g.lineWidth = 2.5; g.beginPath(); g.moveTo(q.x - s * 26 * k, y); g.quadraticCurveTo(q.x - s * 4, y - 8, q.x + s * 6 * k, y - (30 + Math.sin(t * 30) * 3) * k); g.quadraticCurveTo(q.x + s * 18 * k, y - 14 * k, q.x + s * 12 * k, y); g.closePath(); g.fill(); if (k === 1) g.stroke(); }); return true; }
   if (q.spark) { flame(g, q.x, q.y, 11, t, q.x); return true; }
+  if (q.rock) { g.save(); g.translate(q.x, q.y); g.rotate(q.t * 4); shape(g, -15, -13, 30, 26, 4, '#b5533a'); g.fillStyle = '#ffffff40'; g.fillRect(-12, -10, 11, 8); g.fillRect(2, 1, 10, 8); g.restore(); return true; }
   if (q.bomb) { g.fillStyle = INK; g.beginPath(); g.arc(q.x, q.y, 14, 0, 7); g.fill(); g.fillRect(q.x - 5, q.y - 20, 10, 8); g.fillStyle = Math.sin(t * 25) > 0 ? '#ff4a3d' : '#ffd23f'; g.beginPath(); g.arc(q.x, q.y, 6, 0, 7); g.fill(); return true; }
   return false;
 }
