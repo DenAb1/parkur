@@ -102,7 +102,7 @@ function step(S, i) {
     const top = air && p.vy > 0 && feet <= b.y + 16, spin = air && p.flipT > 0.05, slide = p.low && p.slide > 0;
     const bounce = () => { p.vy = i.j ? -760 : -600; p.jumped = false; p.trick = 0; refresh(p); };
     if (k === 'boss') { if (top) { bounce(); p.vx = (cx > b.x + 42 ? 1 : -1) * 320; hitBoss(S, 2); return; } }
-    else if (BIG[k]) { if (S.boss.st === 'hurt') return; if (top) { bounce(); if (k === 'colossus') { p.vx = (cx > S.boss.x ? 1 : -1) * 330; hurtBig(S); } else S.ev.push('armor'); return; } } // броня пружинит, но не ломается
+    else if (BIG[k]) { if (S.boss.st === 'hurt') return; if (top) { bounce(); if (k === 'colossus') { p.vx = (cx > S.boss.x ? 1 : -1) * 330; hurtBig(S); } else { if (k === 'cannon') { p.vx = -480; p.lock = .4; p.lockDir = 1; } S.ev.push('armor'); } return; } } // броня пружинит, но не ломается
     else if (top && k !== 'hog') { bounce(); return defeat(S, n, b, 'stomp'); }
     else if (spin && k !== 'hog') { p.vy = Math.min(p.vy, -420); refresh(p); return defeat(S, n, b, 'kick'); }
     else if (slide && (k !== 'shield' || Math.sign(p.vx) === b.face)) return defeat(S, n, b, 'tackle');

@@ -28,8 +28,8 @@ function drawGadgets(g, S, view, time) {
   });
   for (const l of L.lasers) {
     if (!near(l.x, l.y, l.x2, l.y2)) continue;
-    const on = laserOn(l, S.t), cx = (l.x + l.x2) / 2, cy = (l.y + l.y2) / 2, ends = l.vertical ? [[cx, l.y], [cx, l.y2]] : [[l.x, cy], [l.x2, cy]], beam = (w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(...ends[0]); g.lineTo(...ends[1]); g.stroke(); };
-    g.lineCap = 'butt'; if (on) { beam(15 + Math.sin(time * 30) * 2, '#ff2d2d50'); beam(6, '#ff2d2d'); beam(2, '#fff'); } else if (laserWarn(l, S.t)) { g.setLineDash([5, 9]); beam(2, '#ff2d2d'); g.setLineDash([]); } // пунктир: сейчас загорится
+    const now = laserState(S, l), on = now === 'on', cx = (l.x + l.x2) / 2, cy = (l.y + l.y2) / 2, ends = l.vertical ? [[cx, l.y], [cx, l.y2]] : [[l.x, cy], [l.x2, cy]], beam = (w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(...ends[0]); g.lineTo(...ends[1]); g.stroke(); };
+    g.lineCap = 'butt'; if (on) { beam(15 + Math.sin(time * 30) * 2, '#ff2d2d50'); beam(6, '#ff2d2d'); beam(2, '#fff'); } else if (now === 'warn') { g.setLineDash([5, 9]); beam(2, '#ff2d2d'); g.setLineDash([]); } // пунктир: сейчас загорится
     for (const [x, y] of ends) { g.fillStyle = '#1d2730'; g.beginPath(); g.roundRect(x - 9, y - 9, 18, 18, 4); g.fill(); g.fillStyle = on ? '#ff4a3d' : '#7f8c94'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
   }
 }

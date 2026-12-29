@@ -29,7 +29,7 @@ test('молот бьёт по крыше над человечком, а вол
   const W = fight('hammer'); calm(W); W.sh.push({ x: 600, y: 14 * G.T - 12, vx: -290, vy: 0, t: 2.4, wave: 1 }); put(W, 7, 14, { gr: true }); assert.ok(hold(W, '', 2).includes('die'));
 });
 test('луч можно перепрыгнуть и проехать под ним в подкате', () => {
-  const aim = low => { const S = fight('queen'), B = S.boss; put(S, 15, 14, { gr: true }); if (low) G.setLow(S, true); B.st = 'lock'; B.k = .62; B.side = 1; B.x = 28 * G.T; B.y = 14 * G.T - 40; return S; };
+  const aim = low => { const S = fight('queen'), B = S.boss; put(S, 15, 14, { gr: true }); if (low) G.setLow(S, true); B.st = 'lock'; B.k = .54; B.side = 1; B.x = 28 * G.T; B.y = 14 * G.T - 40; return S; };
   assert.ok(hold(aim(false), '', .4).includes('die')); assert.ok(!hold(aim(true), 'd', .55).includes('die')); assert.ok(!hold(aim(false), 's', .55).includes('die'));
 });
 test('камера в бою показывает всю арену и не уходит за её края', () => {
@@ -54,8 +54,17 @@ test('Колосс: прыжок с пола до головы не достаё
   let top = 1e9; for (const ks of ['s', '', 's', '']) for (let n = 0; n < (ks ? 40 : 1); n++) { hold(S, ks, G.DT); top = Math.min(top, S.p.y + S.p.h); } assert.ok(top > head);
   const Q = duel('colossus'), C = Q.boss; C.st = 'stuck'; C.k = 0; C.fx = C.x - 150; C.fy = 14 * G.T; put(Q, (C.fx - 11) / G.T, 11.5, { gr: false, coy: 0, vy: 50 });
   top = 1e9; for (let n = 0; n < 60; n++) { hold(Q, '', G.DT); top = Math.min(top, Q.p.y + Q.p.h); } assert.ok(top < head); assert.equal(Q.deaths, 0);
-  put(Q, C.x / G.T - .3, (head - 20) / G.T, { gr: false, coy: 0, vy: 100, st: 'free' }); assert.ok(hold(Q, '', .2).includes('bosshit')); assert.equal(C.hp, 2);
+  put(Q, C.x / G.T - .3, (head - 20) / G.T, { gr: false, coy: 0, vy: 100, st: 'free' }); assert.ok(hold(Q, '', .2).includes('bosshit')); assert.equal(C.hp, G.BIG.colossus.hp - 1);
 });
 test('кулак Колосса метёт пол и роняет того, кто не прыгнул', () => {
   const S = duel('colossus'), B = S.boss; put(S, 10, 14, { gr: true }); B.st = 'sweep'; B.side = -1; B.fx = 6.5 * G.T; B.fy = 14 * G.T; assert.ok(hold(S, '', 1).includes('die'));
+});
+test('лазер арены просыпается с нужным ударом и сначала предупреждает', () => {
+  const S = world(({ R, big, laser }) => { R(0, 44, 14); big('colossus', 5, 29, 14, 2); laser(20, 2, 12, true, 1, 1, 0, 2); }, { W: 44, H: 20, floor: false }), l = S.L.lasers[0];
+  put(S, 7, 14, { gr: true }); hold(S, '', .05); const B = S.boss; assert.equal(G.laserState(S, l), 'off');
+  B.hp -= 2; B.st = 'hurt'; assert.equal(G.laserState(S, l), 'warn'); B.st = 'track'; assert.equal(G.laserState(S, l), 'on'); S.bossDown = true; assert.equal(G.laserState(S, l), 'off');
+});
+test('Пожиратель швыряет обломки вперёд', () => {
+  const S = world(({ R, big }) => { R(0, 90, 14); big('eater', 5, 80, 14, 0); }, { W: 100, H: 20, floor: false }); put(S, 8, 14, { gr: true });
+  hold(S, 'r', 5, q => q.sh.length); assert.ok(S.sh[0].rock && S.sh[0].x > S.p.x + 200);
 });

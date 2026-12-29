@@ -44,7 +44,12 @@ function smash(S, x, y, w, h) {
 const laserPhase = (l, t) => (t + l.ph) % l.per;
 const laserOn = (l, t) => laserPhase(l, t) < l.on;
 const laserWarn = (l, t) => !laserOn(l, t) && l.per - laserPhase(l, t) < 0.4;
+// Лазер арены (rage) просыпается, когда босс получил столько ударов; пока босс в искрах, лазер только предупреждает пунктиром.
+function laserState(S, l) {
+  if (l.rage) { const B = S.boss, f = S.L.foes.find(isBoss); if (!B || S.bossDown || !f || B.st === 'wait' || BIG[f.k].hp - B.hp < l.rage) return 'off'; if (B.st === 'hurt') return 'warn'; }
+  return laserOn(l, S.t) ? 'on' : laserWarn(l, S.t) ? 'warn' : 'off';
+}
 function touchLasers(S) {
   const p = S.p; if (S.dead) return;
-  for (const l of S.L.lasers) if (laserOn(l, S.t) && l.x < p.x + PW - 4 && l.x2 > p.x + 4 && l.y < p.y + p.h - 2 && l.y2 > p.y + 4) return hurt(S);
+  for (const l of S.L.lasers) if (laserState(S, l) === 'on' && l.x < p.x + PW - 4 && l.x2 > p.x + 4 && l.y < p.y + p.h - 2 && l.y2 > p.y + 4) return hurt(S);
 }

@@ -4,7 +4,7 @@
 // E(вид,x,верх,x2) противник, ходит от x до x2 · G турель · D(x,y,x2,y2,период,regen) дрон · boss(x,верх,x1,x2) · gate ворота до победы над боссом
 // big(вид,x1,x2,пол,рельс,...кнопки) босс в броне из bosses.js: арена от x1 до x2, кнопки (только hammer и queen) [x,верх] загораются по очереди
 // zip(x,y,x2,y2) трос, едет ко второму концу · vent(x,y,w,h) поток воздуха вверх · glass(x,y,w,h) стекло
-// laser(x,y,длина,vertical,период,горит,сдвиг) лазер; без периода горит всегда
+// laser(x,y,длина,vertical,период,горит,сдвиг,rage) лазер; с rage включается, когда босс получил столько ударов; без периода горит всегда
 // fire огонь (умение стрелять) · star звезда · cp чекпойнт · sign подсказка · start / goal
 function makeLevel(def) {
   const { W, H } = def;
@@ -32,7 +32,7 @@ function makeLevel(def) {
     zip: (x, y, x2, y2) => L.zips.push({ x: x * 40, y: y * 40, x2: x2 * 40, y2: y2 * 40 }),
     vent: (x, y, w, h) => L.vents.push({ x: x * 40, y: y * 40, w: w * 40, h: h * 40 }),
     glass: (x, y, w, h) => put(x, y, w, h, 'W', 'glass'),
-    laser: (x, y, len, vertical, per = 1, on = per, ph = 0) => L.lasers.push({ x: x * 40 - (vertical ? 3 : 0), y: y * 40 - (vertical ? 0 : 3), x2: (x + (vertical ? 0 : len)) * 40 + (vertical ? 3 : 0), y2: (y + (vertical ? len : 0)) * 40 + (vertical ? 0 : 3), vertical, per, on, ph }),
+    laser: (x, y, len, vertical, per = 1, on = per, ph = 0, rage = 0) => L.lasers.push({ x: x * 40 - (vertical ? 3 : 0), y: y * 40 - (vertical ? 0 : 3), x2: (x + (vertical ? 0 : len)) * 40 + (vertical ? 3 : 0), y2: (y + (vertical ? len : 0)) * 40 + (vertical ? 0 : 3), vertical, per, on, ph, rage }),
     fire: (x, y) => L.fires.push({ x: x * 40 + 20, y: y * 40 + 20 }),
     star: (x, y) => L.stars.push({ x: x * 40 + 20, y: y * 40 + 20 }),
     cp: (x, top) => L.cps.push({ x: x * 40 + 20, y: top * 40 }),
@@ -186,37 +186,40 @@ const LEVELS = [
     B(116, 20, 4, 1); vent(116, 5, 4, 15); R(121, 15, 6); cp(122, 6); B(127, 0, 1, 2); glass(127, 2, 1, 4); E('bot', 130, 6, 133);
     zip(135.5, 3, 150, 12); star(143, 4); R(151, 19, 15); cp(152, 15); E('shield', 155, 15, 159); B(162, 0, 1, 11); glass(162, 11, 1, 4); goal(166, 15);
   } },
-  { name: 'Кузница', pal: 'forge', W: 104, H: 26, build({ R, B, E, K, S, bar, laser, big, gate, fire, star, cp, sign, start, goal }) {
+  { name: 'Кузница', pal: 'forge', W: 104, H: 26, build({ R, B, E, K, V, bar, laser, big, gate, fire, star, cp, sign, start, goal }) {
     R(0, 13, 17); start(3, 17); E('bot', 7, 17, 10); R(17, 9, 15); K(21, 14); bar(30, 12); star(30, 9);
     R(34, 8, 14); B(37, 0, 1, 11); laser(37.5, 11, 3, true, 2.2, 0.9);
     R(45, 10, 14); cp(46, 14); fire(49, 13); star(52.5, 11); sign(47.5, 14, 'прыгай на красную кнопку: она бьёт босса');
-    R(55, 49, 18); B(58, 15, 3, 1); B(65, 12, 4, 1); B(73, 15, 3, 1); star(67, 9);
+    R(55, 49, 18); B(58, 15, 3, 1); B(65, 12, 4, 1); B(73, 15, 3, 1); star(67, 9); V(62, 17, 2); V(70, 17, 2);
+    laser(63, 6, 12, true, 2.8, 0.8, 0, 1); laser(71, 6, 12, true, 2.8, 0.8, 1.4, 2);
     big('hammer', 55, 79, 18, 6, [74.5, 15], [59.5, 15], [67, 12]); B(79, 0, 1, 14); gate(79, 14, 1, 4); goal(90, 18);
   } },
-  { name: 'Гнездо дронов', pal: 'hive', W: 120, H: 28, build({ R, B, H, D, E, zip, vent, big, gate, fire, star, cp, sign, start, goal }) {
+  { name: 'Гнездо дронов', pal: 'hive', W: 120, H: 28, build({ R, B, H, V, D, E, zip, vent, laser, big, gate, fire, star, cp, sign, start, goal }) {
     R(0, 12, 14); start(3, 14); zip(11.5, 11, 24, 16); star(18, 11); R(25, 10, 19); E('hog', 28, 19, 32);
     D(38, 17, 38, 15, 3, true); R(42, 7, 15); cp(43, 15); star(38.5, 12);
     R(52, 11, 16); cp(53, 16); fire(56, 15); sign(54.5, 16, 'луч целится на твою высоту: прыгай или пригнись');
     R(63, 57, 20); H(69, 14, 2, 6); B(71, 14, 3, 1); B(75, 17, 3, 1); B(80, 14, 3, 1); vent(83, 13, 3, 7); star(84.5, 11);
+    V(74, 19); V(79, 19); D(66, 17, 66, 13, 4, true); D(78, 12, 74, 12, 5, true); laser(79, 8, 12, true, 3, 0.8, 0, 2); laser(74.5, 8, 9, true, 3, 0.8, 1.5, 3);
     big('queen', 63, 89, 20, 8, [76.5, 17], [81.5, 14], [72.5, 14]); B(89, 0, 1, 16); gate(89, 16, 1, 4); goal(102, 20);
   } },
-  { name: 'Погоня', pal: 'dust', W: 202, H: 26, build({ R, B, K, X, V, S, E, big, gate, zip, glass, bar, star, cp, sign, start, goal }) {
+  { name: 'Погоня', pal: 'dust', W: 202, H: 26, build({ R, B, K, X, V, S, E, G, D, laser, big, gate, zip, glass, bar, star, cp, sign, start, goal }) {
     R(0, 22, 16); start(5, 16); sign(6, 16, 'сейчас он проснётся: беги и не оглядывайся'); K(18, 15);
-    R(25, 12, 14); B(30, 0, 3, 13); star(31.5, 13); R(40, 9, 12); bar(53, 9); R(58, 14, 14); cp(60, 14);
+    R(25, 12, 14); B(30, 0, 3, 13); star(31.5, 13); R(40, 9, 12); B(44, 0, 1, 8); laser(44.5, 8, 4, true, 1.8, 0.7); bar(53, 9); D(56, 9, 56, 12, 2.6, true); R(58, 14, 14); cp(60, 14);
     B(66, 0, 1, 10); glass(66, 10, 1, 4); V(69, 13); X(75, 13, 3); X(80, 12, 3); X(85, 11, 3); star(81.5, 8);
-    R(90, 11, 12); K(94, 11); R(101, 9, 9); zip(109.5, 6, 124, 12); R(125, 13, 15); cp(127, 15); B(132, 0, 3, 14);
-    R(141, 3, 16); S(141, 15, 3); star(142, 8); R(149, 12, 11); E('bot', 153, 11, 157); R(165, 9, 12);
+    R(90, 11, 12); K(94, 11); V(98, 11); R(101, 9, 9); E('bot', 104, 9, 107); zip(109.5, 6, 124, 12); R(125, 13, 15); cp(127, 15); B(132, 0, 3, 14); D(139, 12, 139, 9, 2.4, true);
+    R(141, 3, 16); S(141, 15, 3); star(142, 8); R(149, 12, 11); E('bot', 153, 11, 157); R(165, 9, 12); V(169, 11);
     big('eater', 11, 174, 26, 0); bar(177, 8); R(180, 22, 13); B(187, 0, 1, 8); gate(187, 8, 1, 5); goal(195, 13);
   } },
-  { name: 'Арсенал', pal: 'arsenal', W: 104, H: 26, build({ R, B, E, G, laser, glass, vent, big, gate, fire, star, cp, sign, start, goal }) {
+  { name: 'Арсенал', pal: 'arsenal', W: 104, H: 26, build({ R, B, V, M, G, laser, glass, vent, big, gate, fire, star, cp, sign, start, goal }) {
     R(0, 13, 15); start(3, 15); G(10, 15); R(17, 10, 17); B(21, 0, 1, 13); glass(21, 13, 1, 4); star(24, 15); vent(28, 9, 3, 17); star(29, 8);
     R(32, 14, 14); cp(34, 14); fire(37, 13); sign(38, 14, 'полосатое ядро отбей обратно: сальто или подкат');
-    R(46, 26, 18); B(50, 15, 3, 1); B(58, 14, 3, 1); star(59, 11); R(72, 32, 14);
+    R(46, 26, 18); B(50, 15, 3, 1); M(56, 14, 3, 63, 12, 5); star(59, 9); V(55, 17, 2); V(64, 17, 2);
+    laser(60, 6, 12, true, 2.8, 0.8, 0, 2); laser(53.5, 6, 12, true, 2.8, 0.8, 1.4, 3); R(72, 32, 14);
     big('cannon', 46, 78, 18, 6); B(78, 0, 1, 10); gate(78, 10, 1, 4); goal(90, 14);
   } },
-  { name: 'Колосс', pal: 'titan', W: 118, H: 28, build({ R, B, V, D, E, X, zip, bar, big, gate, fire, star, cp, sign, start, goal }) {
+  { name: 'Колосс', pal: 'titan', W: 118, H: 28, build({ R, B, V, D, E, X, laser, bar, big, gate, fire, star, cp, sign, start, goal }) {
     R(0, 12, 17); start(3, 17); E('shield', 7, 17, 10); bar(16, 14); bar(22, 13); star(19, 10); R(27, 9, 16); V(31, 15);
     X(38, 15, 3); D(43, 14, 43, 12, 3, true); star(43, 9); R(47, 11, 16); cp(48, 16); fire(51, 15); sign(48.5, 16, 'кулак застрял? оттолкнись от него и прыгни на голову');
-    R(58, 60, 20); star(71, 9.6); big('colossus', 58, 84, 20, 8); B(84, 0, 1, 16); gate(84, 16, 1, 4); goal(98, 20);
+    R(58, 60, 20); star(71, 9.6); X(60, 16, 2); X(80, 16, 2); laser(63, 8, 12, true, 3, 0.8, 0, 2); laser(79, 8, 12, true, 3, 0.8, 1.5, 2); big('colossus', 58, 84, 20, 8); B(84, 0, 1, 16); gate(84, 16, 1, 4); goal(98, 20);
   } },
 ];
