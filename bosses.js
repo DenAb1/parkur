@@ -1,27 +1,37 @@
-// Боссы в броне: сами по себе неуязвимы, урон наносит только красная кнопка на арене. Работает поверх foes.js, про экран не знает.
+// Боссы в броне: огонь и обычный прыжок их не берут, к каждому нужен свой подход. Работает поверх foes.js, про экран не знает.
+// Молота и Королеву дронов бьёт красная кнопка на арене.
 // hammer «Молот»: ездит по рельсу под потолком, падает на человечка и пускает волны по полу.
 // queen «Королева дронов»: сбрасывает бомбы, светит лучом на высоте человечка и стреляет веером.
-const BIG = { hammer: { w: 100, h: 96, hp: 3, name: 'Молот' }, queen: { w: 108, h: 64, hp: 4, name: 'Королева дронов' } };
+const BIG = { hammer: { w: 100, h: 96, hp: 3, name: 'Молот' }, queen: { w: 108, h: 64, hp: 4, name: 'Королева дронов' },
+  eater: { w: 0, h: 0, hp: 1, name: 'Пожиратель', chase: true }, cannon: { w: 92, h: 84, hp: 4, name: 'Канонир' }, colossus: { w: 124, h: 92, hp: 3, name: 'Колосс' } };
+// eater «Пожиратель»: гонится по крышам, победить его можно, только заманив в пропасть.
+// cannon «Канонир»: полосатое ядро надо отбить обратно сальто, подкатом или прыжком сверху.
+// colossus «Колосс»: бьёт кулаком; от застрявшего кулака можно оттолкнуться и прыгнуть ему на голову.
 const BUTTON = { first: 4, next: 5.5, reach: 26 }; // через сколько секунд кнопка загорается: в первый раз и после удара
 const isBoss = f => f.k === 'boss' || !!BIG[f.k];
-const newBig = f => ({ x: (f.x1 + f.x2) / 2, y: f.top + (f.k === 'hammer' ? 130 : 50), hp: BIG[f.k].hp, st: 'wait', k: 0, face: -1, inv: 0, n: 0, v: 0, btn: 0, ch: BUTTON.first, side: 1, beam: 0 });
+const bigHome = { hammer: f => [(f.x1 + f.x2) / 2, f.top + 130], queen: f => [(f.x1 + f.x2) / 2, f.top + 50], eater: f => [f.x1 - 700, f.y], cannon: f => [f.x2 - 140, f.y - 160], colossus: f => [(f.x1 + f.x2) / 2, f.y - 200] };
+const newBig = f => ({ x: bigHome[f.k](f)[0], y: bigHome[f.k](f)[1], fx: (f.x1 + f.x2) / 2 - 200, fy: f.y - 320, hp: BIG[f.k].hp, st: 'wait', k: 0, face: -1, inv: 0, n: 0, v: 0, btn: 0, ch: BUTTON.first, side: 1, beam: 0 });
 const toward = (a, b, d) => Math.abs(b - a) <= d ? b : a + Math.sign(b - a) * d;
-const bigBox = (f, B) => ({ x: B.x - BIG[f.k].w / 2, y: B.y - (f.k === 'hammer' ? BIG.hammer.h : BIG.queen.h / 2), w: BIG[f.k].w, h: BIG[f.k].h, face: B.face });
+const bigBox = (f, B) => ({ x: B.x - BIG[f.k].w / 2, y: B.y - (f.k === 'queen' ? BIG.queen.h / 2 : BIG[f.k].h), w: BIG[f.k].w, h: BIG[f.k].h, face: B.face });
 
 function stepBig(S, f) {
   const B = S.boss, p = S.p, cx = p.x + PW / 2, feet = p.y + p.h, go = st => { B.st = st; B.k = 0; };
   B.k += DT; if (B.inv > 0) B.inv -= DT;
-  if (B.st === 'wait') { if (cx > f.x1 + 10 && cx < f.x2) { go('come'); S.ev.push('bosswake'); } return bigBox(f, B); }
+  if (B.st === 'wait') { if (cx > f.x1 + 10 && cx < f.x2) { if (f.k === 'eater') B.x = Math.max(B.x, cx - EATER.lead); go('come'); S.ev.push('bosswake'); } return bigBox(f, B); }
+  if (f.k === 'eater') { eaterMove(S, f, B, cx, go); return null; }
   if (B.st === 'hurt') { if (B.k > 1.5) go('come'); }
-  else (f.k === 'hammer' ? hammerMove : queenMove)(S, f, B, cx, feet, BIG[f.k].hp - B.hp, go);
+  else ({ hammer: hammerMove, queen: queenMove, cannon: cannonMove, colossus: colossusMove })[f.k](S, f, B, cx, feet, BIG[f.k].hp - B.hp, go);
   // кнопка: сначала заряжается, потом ждёт, пока на неё встанут
+  if (!f.btns.length) return bigBox(f, B);
   const [bx, by] = f.btns[B.btn];
   if (B.ch > 0) { B.ch -= DT; if (B.ch <= 0) S.ev.push('btnready'); }
   else if (!S.dead && p.gr && Math.abs(cx - bx) < BUTTON.reach && Math.abs(feet - by) < 2) {
-    B.btn = (B.btn + 1) % f.btns.length; B.ch = BUTTON.next; go('hurt'); S.sh = S.sh.filter(q => q.mine); S.ev.push('press'); hitBoss(S, 1);
+    B.btn = (B.btn + 1) % f.btns.length; B.ch = BUTTON.next; S.ev.push('press'); hurtBig(S);
   }
   return bigBox(f, B);
 }
+
+function hurtBig(S) { const B = S.boss; B.st = 'hurt'; B.k = 0; S.sh = S.sh.filter(q => q.mine); hitBoss(S, 1); }
 
 // ---------- Молот ----------
 function groundUnder(S, x, y, half, floor) { // первая твёрдая клетка под головой молота
@@ -73,8 +83,65 @@ function beamEnd(S, f, B) { // луч упирается в первую сте�
   return Math.max(f.x1, Math.min(f.x2, x));
 }
 
+// ---------- Пожиратель ----------
+const EATER = { lead: 480, near: 200, far: 400, gap: 280 };
+function eaterMove(S, f, B, cx, go) {
+  if (B.st === 'come') go('chase');
+  if (B.st === 'chase') { // отстал: догоняет быстро, рядом едет чуть медленнее бега
+    B.x += (cx - B.x > EATER.gap ? EATER.far : EATER.near) * DT;
+    if (!S.dead && S.p.x < B.x) kill(S);
+    if (B.x >= f.x2) { B.x = f.x2; B.v = 0; go('fall'); S.ev.push('dash'); }
+  } else if (B.st === 'fall') { B.x += 60 * DT; if (!S.dead && S.p.x < B.x) kill(S); B.v += 900 * DT; if (B.k > .3) B.y += B.v * DT; if (B.k > 1.3) hitBoss(S, 1); }
+}
+
+// ---------- Канонир ----------
+function cannonMove(S, f, B, cx, feet, rage, go) {
+  const my = B.y - 46, aim = (v, turn = 0, more = {}) => { const x = B.x - 50, a = Math.atan2(feet - 28 - my, cx - x) + turn; S.sh.push({ x, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 5, ...more }); S.ev.push('shot'); };
+  B.face = -1;
+  if (B.st === 'come') { if (B.k > .8 - rage * .1) go(['red', 'ball', 'roll', 'ball'][B.n++ % 4]); }
+  else if (B.st === 'red') { if (B.k > .5) { for (let i = 0; i < 2 + (rage > 1); i++) aim(270, (i - (rage > 1 ? 1 : .5)) * .32); go('come'); } }
+  else if (B.st === 'ball') { if (B.k > .8) { aim(230 + rage * 25, 0, { ball: 1 }); go('rest'); } }
+  else if (B.st === 'rest') { if (B.k > 1.2 && !S.sh.some(q => q.ball)) go('come'); }
+  else if (B.st === 'roll' && B.k > .5) { for (let i = 0; i < 1 + (rage > 1); i++) S.sh.push({ x: f.x2 - 270, y: f.y - 12, vx: -(230 + i * 110), vy: 0, t: 5, wave: 1 }); S.ev.push('slam'); go('come'); }
+}
+function stepBall(S, q) { // отбитое ядро летит обратно в Канонира
+  const p = S.p, B = S.boss; if (!B) return false;
+  if (q.back) {
+    const dx = B.x - q.x, dy = B.y - 42 - q.y, d = Math.hypot(dx, dy); if (d < 46) { hurtBig(S); return false; }
+    q.vx = dx / d * 640; q.vy = dy / d * 640; return true;
+  }
+  if (S.dead || !hitsBox({ x: p.x - 6, y: p.y - 6, w: PW + 12, h: p.h + 12 }, q.x - 15, q.y - 15, 30, 30)) return true;
+  const top = !p.gr && p.vy > 0 && p.y + p.h < q.y; if (!(p.flipT > .05 && !p.gr) && !(p.low && p.slide > 0) && !top) return true;
+  q.back = 1; q.t = 5; if (!p.gr) { p.vy = Math.min(p.vy, -420); p.jumped = false; refresh(p); } S.hit = { x: q.x, y: q.y, k: 'ball' }; S.ev.push('parry'); return true;
+}
+
+// ---------- Колосс ----------
+const FIST = { w: 92, h: 76, spring: 980 };
+function colossusMove(S, f, B, cx, feet, rage, go) {
+  const p = S.p, half = FIST.w / 2, up = f.y - 320, low = f.x1 + half + 6, high = f.x2 - half - 6;
+  const keep = x => { x = Math.max(low, Math.min(high, x)); return Math.abs(x - B.x) < 135 ? B.x + (x < B.x ? -135 : 135) : x; }; // мимо собственной головы
+  const box = () => ({ x: B.fx - half, y: B.fy - FIST.h, w: FIST.w, h: FIST.h });
+  B.face = cx > B.x ? 1 : -1;
+  if (B.st === 'come' || B.st === 'lift') { B.fy = toward(B.fy, up, 420 * DT); if (B.fy === up && B.k > .4) go(B.n++ % 3 === 2 ? 'wind' : 'track'); }
+  else if (B.st === 'track') { B.fx = toward(B.fx, keep(cx), 430 * DT); if (B.k > 1.4 - rage * .2) go('aim'); }
+  else if (B.st === 'aim') { if (B.k > .6) { B.v = 300; go('slam'); } }
+  else if (B.st === 'slam') {
+    B.v = Math.min(1400, B.v + 5000 * DT); B.fy += B.v * DT;
+    if (B.fy >= f.y) { B.fy = f.y; go('stuck'); S.ev.push('slam'); if (rage) for (const d of [-1, 1]) S.sh.push({ x: B.fx + d * (half + 8), y: f.y - 12, vx: d * 270, vy: 0, t: 1.4, wave: 1 }); }
+  } else if (B.st === 'stuck') { if (B.k > 2.4 - rage * .2) go('lift'); }
+  else if (B.st === 'wind') { // отводит кулак в дальний угол и метёт пол
+    if (B.k < .1) B.side = cx < B.x ? 1 : -1;
+    B.fx = toward(B.fx, B.side > 0 ? high : low, 700 * DT); if (Math.abs(B.fx - (B.side > 0 ? high : low)) < 1) B.fy = toward(B.fy, f.y, 420 * DT); if (B.fy === f.y && B.k > 1.9) { go('sweep'); S.ev.push('dash'); }
+  } else if (B.st === 'sweep') { B.fx = toward(B.fx, B.side > 0 ? low : high, (400 + rage * 40) * DT); if (B.fx === (B.side > 0 ? low : high)) go('lift'); }
+  if (S.dead || !['slam', 'stuck', 'sweep'].includes(B.st)) return;
+  const b = box(); if (!hitsBox(b, p.x, p.y, PW, p.h)) return;
+  if (B.st !== 'slam' && p.st === 'free' && !p.gr && p.vy > 0 && feet - p.vy * DT <= b.y + 18) { p.vy = -FIST.spring; p.jumped = false; p.trick = 0; refresh(p); S.ev.push('spring'); }
+  else if (B.st !== 'stuck' && hitsBox(b, p.x + 5, p.y + 5, PW - 10, p.h - 8)) hurt(S); // застрявший кулак сбоку не опасен
+}
+
 // ---------- бомбы, искры и волны: возвращает false, если снаряд кончился ----------
 function stepShot(S, q) {
+  if (q.ball) return stepBall(S, q);
   if (q.g) q.vy += q.g * DT;
   if (q.wave) return solid(S, cell(q.x), cell(q.y + 16)); // волна бежит, пока под ней есть пол
   if (q.bomb && solid(S, cell(q.x), cell(q.y + 11))) { // взрыв задевает тех, кто рядом
