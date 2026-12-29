@@ -21,7 +21,7 @@ function camTarget(cam, p, L, v) {
 // Арена босса в броне, пока идёт бой и человечек внутри.
 function arenaOf(S) {
   if (!S.boss || S.bossDown || S.boss.st === 'wait') return null;
-  const f = S.L.foes.find(q => BIG[q.k]); return f && S.p.x > f.x1 - 60 && S.p.x < f.x2 ? f : null;
+  const f = S.L.foes.find(q => BIG[q.k] && !BIG[q.k].chase); return f && S.p.x > f.x1 - 60 && S.p.x < f.x2 ? f : null;
 }
 function followCam(cam, p, L, v, dt) {
   trackCam(cam, p); const c = camTarget(cam, p, L, v), k = 1 - Math.exp(-CAM.ease * dt); cam.x += (c.x - cam.x) * k; cam.y += (c.y - cam.y) * k;
@@ -29,7 +29,7 @@ function followCam(cam, p, L, v, dt) {
 
 // Физика идёт шагами по 1/120 с, а кадры экрана с ними не совпадают: за кадр выходит то один шаг, то два, и картинка дрожит.
 // Поэтому запоминаем, что где было до шага, и рисуем промежуточное положение.
-const moving = (S, cam) => [[S, 't'], [S.p, 'x', 'y'], [cam, 'x', 'y'], ...(S.boss ? [[S.boss, 'x', ...(S.boss.y === undefined ? [] : ['y'])]] : []), ...S.sh.map(q => [q, 'x', 'y'])];
+const moving = (S, cam) => [[S, 't'], [S.p, 'x', 'y'], [cam, 'x', 'y'], ...(S.boss ? [[S.boss, 'x', ...(S.boss.y === undefined ? [] : ['y', 'fx', 'fy'])]] : []), ...S.sh.map(q => [q, 'x', 'y'])];
 const markMoves = (S, cam) => moving(S, cam).map(([o, ...ks]) => ({ o, ks, h: o.h, was: ks.map(k => o[k]) }));
 function drawBetween(marks, a, draw) {
   const now = marks.map(m => m.ks.map(k => m.o[k]));

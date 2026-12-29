@@ -82,14 +82,14 @@ function step(S, i) {
     }
     q.x += q.vx * DT; q.y += q.vy * DT;
     if (q.mine) smash(S, q.x, q.y, 1, 1);
-    if (solid(S, cell(q.x), cell(q.y))) q.t = 0;
+    if (!q.back && solid(S, cell(q.x), cell(q.y))) q.t = 0;
     else if (q.mine) {
       boxes.forEach((b, n) => {
         if (!b || q.t <= 0 || !alive(S, n) || !hitsBox(b, q.x - 9, q.y - 9, 18, 18)) return; q.t = 0; const k = L.foes[n].k;
         if (k === 'boss') hitBoss(S, 1); else if (BIG[k]) S.ev.push('armor'); else if (k === 'shield' && Math.sign(q.vx) !== b.face) S.ev.push('clang'); else defeat(S, n, b, 'burn');
       });
-      for (const e of S.sh) if (!e.mine && !e.wave && e.t > 0 && Math.hypot(e.x - q.x, e.y - q.y) < 20) e.t = 0;
-    } else if (!S.dead && hitsBox({ x: p.x + 3, y: p.y + 2, w: PW - 6, h: p.h - 4 }, q.x - 6, q.y - (q.wave ? 10 : 6), 12, q.wave ? 20 : 12)) { q.t = 0; hurt(S); }
+      for (const e of S.sh) if (!e.mine && !e.wave && !e.ball && e.t > 0 && Math.hypot(e.x - q.x, e.y - q.y) < 20) e.t = 0;
+    } else if (!S.dead && !q.back && hitsBox({ x: p.x + 3, y: p.y + 2, w: PW - 6, h: p.h - 4 }, q.x - 6, q.y - (q.wave ? 10 : 6), 12, q.wave ? 20 : 12)) { q.t = 0; hurt(S); }
   }
   S.sh = S.sh.filter(q => q.t > 0);
 
@@ -102,7 +102,7 @@ function step(S, i) {
     const top = air && p.vy > 0 && feet <= b.y + 16, spin = air && p.flipT > 0.05, slide = p.low && p.slide > 0;
     const bounce = () => { p.vy = i.j ? -760 : -600; p.jumped = false; p.trick = 0; refresh(p); };
     if (k === 'boss') { if (top) { bounce(); p.vx = (cx > b.x + 42 ? 1 : -1) * 320; hitBoss(S, 2); return; } }
-    else if (BIG[k]) { if (S.boss.st === 'hurt') return; if (top) { bounce(); S.ev.push('armor'); return; } } // броня пружинит, но не ломается
+    else if (BIG[k]) { if (S.boss.st === 'hurt') return; if (top) { bounce(); if (k === 'colossus') { p.vx = (cx > S.boss.x ? 1 : -1) * 330; hurtBig(S); } else S.ev.push('armor'); return; } } // броня пружинит, но не ломается
     else if (top && k !== 'hog') { bounce(); return defeat(S, n, b, 'stomp'); }
     else if (spin && k !== 'hog') { p.vy = Math.min(p.vy, -420); refresh(p); return defeat(S, n, b, 'kick'); }
     else if (slide && (k !== 'shield' || Math.sign(p.vx) === b.face)) return defeat(S, n, b, 'tackle');
